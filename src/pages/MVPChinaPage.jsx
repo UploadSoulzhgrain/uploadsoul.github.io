@@ -760,6 +760,56 @@ const MVPChinaPage = () => {
     return asset;
   };
 
+  const uploadVisualAssetDirect = async ({ file, assetType, role = 'appearance_reference', localId = null }) => {
+    if (!session || !profile?.id || !file) return null;
+    const signatureResponse = await authedFetch(session, '/api/cloudinary/signature', {
+      method: 'POST',
+      body: JSON.stringify({ folder: `user_content/${user.id}/appearance` })
+    });
+    const signatureData = await signatureResponse.json();
+    const resourceType = assetType === 'video' ? 'video' : 'image';
+    const uploadForm = new FormData();
+    uploadForm.append('file', file);
+    uploadForm.append('api_key', signatureData.apiKey);
+    uploadForm.append('timestamp', signatureData.timestamp);
+    uploadForm.append('folder', signatureData.folder);
+    uploadForm.append('signature', signatureData.signature);
+
+    const cloudinaryResponse = await fetch(`https://api.cloudinary.com/v1_1/${signatureData.cloudName}/${resourceType}/upload`, {
+      method: 'POST',
+      body: uploadForm
+    });
+    const cloudinaryData = await cloudinaryResponse.json().catch(() => ({}));
+    if (!cloudinaryResponse.ok || !cloudinaryData.secure_url) {
+      throw new Error(copy.toasts.visualUploadFailed);
+    }
+
+    const response = await authedFetch(session, '/api/profile-assets', {
+      method: 'POST',
+      body: JSON.stringify({
+        profile_id: profile.id,
+        asset_type: assetType,
+        role,
+        url: cloudinaryData.secure_url,
+        file_name: file.name,
+        mime_type: file.type || null,
+        file_size: file.size || null,
+        metadata: {
+          cloudinary_public_id: cloudinaryData.public_id,
+          cloudinary_resource_type: cloudinaryData.resource_type,
+          local_id: localId
+        }
+      })
+    });
+    const data = await response.json();
+    const asset = data.asset;
+    if (!asset) return null;
+    setVisualAssets(prev => prev.map(item => (
+      item.id === localId ? { ...item, id: asset.id, url: asset.url, saved: true } : item
+    )));
+    return asset;
+  };
+
   const cloneVoice = async (fileOverride = null, assetIdOverride = null) => {
     if (!requireLogin('请先登录，再生成专属声音')) return;
     const fileToClone = fileOverride || selectedVoiceSample?.file || voiceFileRef.current;
@@ -888,9 +938,10 @@ const MVPChinaPage = () => {
 
     try {
       if (!profile?.id) throw new Error(copy.toasts.visualUploadFailed);
-      const asset = await persistProfileAsset({
+      const assetType = file.type.startsWith('video') ? 'video' : 'image';
+      const asset = await uploadVisualAssetDirect({
         file,
-        assetType: file.type.startsWith('video') ? 'video' : 'image',
+        assetType,
         role: 'appearance_reference',
         localId: visualAsset.id
       });
@@ -910,7 +961,8 @@ const MVPChinaPage = () => {
       setVisualUrl(previousVisualUrl || '');
       setVisualType(previousVisualType || 'avatar');
       URL.revokeObjectURL(localUrl);
-      toast.error(publicErrorMessage(error.message, copy.toasts.visualUploadFailed));
+      console.warn('Visual upload failed:', error.message);
+      toast.error(copy.toasts.visualUploadFailed);
     }
   };
 

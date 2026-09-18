@@ -1292,6 +1292,44 @@ async function handleProfileAssets(req, res) {
 
     if (req.method === 'POST') {
         try {
+            const contentTypeHeader = req.headers['content-type'] || '';
+            if (contentTypeHeader.includes('application/json')) {
+                const body = await readJsonBody(req);
+                const profileId = body.profile_id;
+                const assetType = body.asset_type;
+                const role = body.role || 'reference';
+                const url = body.url;
+                const metadata = body.metadata && typeof body.metadata === 'object' ? body.metadata : {};
+                if (!profileId || !assetType || !url) return res.status(400).json({ error: 'profile_id, asset_type and url are required' });
+                if (!['voice', 'image', 'video'].includes(assetType)) return res.status(400).json({ error: 'invalid asset_type' });
+                if (!/^https:\/\/res\.cloudinary\.com\//i.test(url)) return res.status(400).json({ error: 'invalid asset url' });
+
+                const { data: profile, error: profileError } = await supabaseAdmin
+                    .from('profiles')
+                    .select('id,user_id')
+                    .eq('id', profileId)
+                    .eq('user_id', user.id)
+                    .single();
+                if (profileError || !profile) return res.status(404).json({ error: 'Profile not found' });
+
+                const { data, error } = await supabaseAdmin.from('profile_assets').insert({
+                    user_id: user.id,
+                    profile_id: profileId,
+                    asset_type: assetType,
+                    role,
+                    url,
+                    file_name: body.file_name || 'asset',
+                    mime_type: body.mime_type || null,
+                    file_size: body.file_size || null,
+                    transcript: body.transcript || null,
+                    quality_score: Number(Math.min(1, Math.max(0.25, body.quality_score || 0.75)).toFixed(2)),
+                    is_primary: role === 'primary',
+                    metadata: { ...metadata, upload_status: 'uploaded', upload_path: 'cloudinary_direct' }
+                }).select('*').single();
+                if (error) return res.status(500).json({ error: publicErrorMessage(error) });
+                return res.status(200).json({ asset: data });
+            }
+
             const [fields, files] = await parseMultipart(req, { maxFileSize: MAX_AUDIO_BYTES });
             const profileId = fieldValue(fields, 'profile_id');
             const assetType = fieldValue(fields, 'asset_type');
