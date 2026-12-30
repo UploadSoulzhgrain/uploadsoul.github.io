@@ -27,7 +27,6 @@ export async function transcribeBuffer(audioBuffer, mimeType = 'audio/webm') {
         let finalText = '';
         let resolved = false;
 
-        console.log(`[VolcASR] Transcribing buffer, size: ${audioBuffer.length} bytes, type: ${mimeType}`);
 
         const ws = new WebSocket(ASR_WSS, {
             headers: {
@@ -87,7 +86,6 @@ export async function transcribeBuffer(audioBuffer, mimeType = 'audio/webm') {
             // 火山引擎支持：pcm/wav/ogg/mp3，不支持 webm。Chrome 的 webm/opus 用 ogg/opus 兼容。
             const codec = audioFormat === 'ogg' ? 'opus' : 'raw';
 
-            console.log(`[VolcASR] Conn opened. format: ${audioFormat}, codec: ${codec}`);
 
             const config = {
                 user: { uid: 'uploadsoul-user' },
@@ -132,11 +130,9 @@ export async function transcribeBuffer(audioBuffer, mimeType = 'audio/webm') {
                 const msg = parseServerFrame(buf);
 
                 if (!msg) {
-                    console.log('[VolcASR] Cannot parse, hex:', buf.toString('hex').slice(0, 80));
                     return;
                 }
 
-                console.log('[VolcASR] Message:', JSON.stringify(msg).slice(0, 300));
 
                 if (msg.error) {
                     reject(new Error(`ASR error ${msg.code}: ${msg.message}`));
@@ -158,7 +154,6 @@ export async function transcribeBuffer(audioBuffer, mimeType = 'audio/webm') {
                         if (!finalText.trim()) {
                             reject(new Error('ASR_EMPTY_RESULT'));
                         } else {
-                            console.log(`[VolcASR] Final: "${finalText}"`);
                             resolve(finalText.trim());
                         }
                     }
@@ -220,8 +215,6 @@ export function createRealtimeASR({ onPartial, onFinal, onVAD, onSilence, onErro
         }
     });
 
-    console.log('[VolcASR] Connecting with APPID:', APPID, 'TOKEN_PREFIX:', ACCESS_TOKEN?.slice(0, 10));
-    console.log('[VolcASR] WSS:', ASR_WSS, 'Resource:', 'volc.bigasr.sauc.duration');
     ws.on('open', () => {
         const config = {
             user: { uid: 'uploadsoul-user' },
@@ -241,22 +234,18 @@ export function createRealtimeASR({ onPartial, onFinal, onVAD, onSilence, onErro
             },
         };
         ws.send(JSON.stringify(config));
-        console.log('[VolcASR] Realtime session started:', requestId);
     });
 
     ws.on('message', (data) => {
         try {
             let msg;
             const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
-            console.log('[VolcASR] Raw message type:', typeof data, 'isBuffer:', Buffer.isBuffer(data), 'length:', buf.length, 'first16bytes:', buf.slice(0, 16).toString('hex'));
 
             // 尝试直接 JSON 解析
             try {
                 msg = JSON.parse(buf.toString('utf8'));
-                console.log('[VolcASR] JSON parsed:', JSON.stringify(msg).slice(0, 200));
             } catch {
                 // 不是 JSON，打印 hex 看结构
-                console.log('[VolcASR] Not JSON, hex dump:', buf.toString('hex').slice(0, 100));
                 return; // 退出当前处理，等待分析结构
             }
 
@@ -264,13 +253,11 @@ export function createRealtimeASR({ onPartial, onFinal, onVAD, onSilence, onErro
             if (msg.vad && msg.vad.speech_start) {
                 if (!isSpeaking) {
                     isSpeaking = true;
-                    console.log('[VolcASR] VAD: speech started');
                     onVAD?.();
                 }
             }
             if (msg.vad && msg.vad.speech_end) {
                 isSpeaking = false;
-                console.log('[VolcASR] VAD: speech ended (silence)');
                 onSilence?.();
             }
 

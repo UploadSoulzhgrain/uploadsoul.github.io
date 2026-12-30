@@ -157,7 +157,6 @@ export async function volcengineLLMStream({
         ...messages,
     ];
 
-    console.log(`[VolcLLM] Endpoint: ${resolvedEndpoint}, Type: ${avatarType}`);
 
     const response = await callArkStream(resolvedEndpoint, fullMessages);
     const reader = response.body.getReader();
@@ -208,7 +207,6 @@ export async function volcengineLLMStream({
                         sentenceBuffer = sentenceBuffer.slice(idx + 1);
 
                         firstSentenceSent = true;
-                        console.log(`[VolcLLM] First sentence extracted: "${sentence}"`);
                         onFirstSentence?.(sentence);
                     }
                 } catch { /* JSON parse errors on partial chunks */ }
@@ -217,16 +215,13 @@ export async function volcengineLLMStream({
 
         // Flush remaining buffer
         if (sentenceBuffer.trim() && !firstSentenceSent) {
-            console.log(`[VolcLLM] First sentence (flush): "${sentenceBuffer.trim()}"`);
             onFirstSentence?.(sentenceBuffer.trim());
         }
 
-        console.log(`[VolcLLM] Full response: "${fullText}"`);
-        onDone?.(fullText);
+        await onDone?.(fullText);
 
     } catch (err) {
         if (err.name === 'AbortError' || signal?.aborted) {
-            console.log('[VolcLLM] Request aborted by client');
         } else {
             throw err;
         }

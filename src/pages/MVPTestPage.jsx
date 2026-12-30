@@ -1,3 +1,4 @@
+import { speakReply } from '../browser-speech.mjs';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as SpeechSDK from 'microsoft-cognitiveservices-speech-sdk';
 import { useTranslation } from 'react-i18next';
@@ -456,7 +457,7 @@ const MVPTestPage = () => {
   };
 
   const interruptChat = useCallback(() => {
-    window.speechSynthesis.cancel();
+    window.speechSynthesis?.cancel();
     if (synthesizerRef.current) {
        // Cannot strictly pause an ongoing speakTextAsync gracefully via simplified API, but we can close it or mute it.
        // The best way to interrupt is to dispose it or trigger AudioContext pause. For now this will stop the next sentences.
@@ -505,7 +506,7 @@ const MVPTestPage = () => {
 
   const handleSendMessage = async (messageText) => {
     if (!messageText || status !== 'ready' || isTalking) {
-      console.log('[Send] Blocked:', { messageText, status, isTalking });
+
       return;
     }
 
@@ -560,7 +561,7 @@ const MVPTestPage = () => {
                     // Lazy initialize Azure Synthesizer if running without Azure AVATAR backend
                     if (!synthesizerRef.current && typeof SpeechSDK !== 'undefined') {
                         console.log("[MVP] Lazy initializing Azure TTS synthesizer for male voice fallback...");
-                        const tokenRes = await fetch('/api/speech-token');
+                        const tokenRes = await fetch('/api/speech-token', { signal: AbortSignal.timeout(4500) });
                         if (tokenRes.ok) {
                             const tokenData = await tokenRes.json();
                             const speechConfig = SpeechSDK.SpeechConfig.fromAuthorizationToken(tokenData.token, tokenData.region);
@@ -576,41 +577,19 @@ const MVPTestPage = () => {
                         synthesizerRef.current.speakTextAsync(
                             toSpeak,
                             (result) => {
-                                setIsTalking(false); // Done speaking
-                            },
-                            (error) => {
-                                console.error('Azure TTS Error:', error);
+                              if (result.reason === SpeechSDK.ResultReason.SynthesizingAudioCompleted) {
                                 setIsTalking(false);
-                            }
+                              } else {
+                                speakReply(toSpeak, () => setIsTalking(false));
+                              }
+                            },
+                            () => speakReply(toSpeak, () => setIsTalking(false))
                         );
                     } else {
-                        throw new Error("Azure TTS could not be initialized");
+                        speakReply(toSpeak, () => setIsTalking(false));
                     }
-                } catch(err) {
-                    console.warn("Falling back to local browser TTS:", err);
-                    const utterance = new SpeechSynthesisUtterance(toSpeak);
-                    utterance.lang = 'zh-CN';
-                    
-                    const voices = window.speechSynthesis.getVoices();
-                    const isMaleOrOld = (name) => {
-                      const n = name.toLowerCase();
-                      return n.includes('male') || n.includes('男') || n.includes('kang') || 
-                             n.includes('yunxi') || n.includes('yunwu') || n.includes('yunfeng') || 
-                             n.includes('yunhao') || n.includes('yunjian');
-                    };
-                    const maleVoice = voices.find(v => v.lang.includes('zh') && isMaleOrOld(v.name));
-                    if (maleVoice) {
-                        utterance.voice = maleVoice;
-                        utterance.pitch = 0.5; // Lower pitch for an older feel
-                    } else {
-                        const zhVoices = voices.filter(v => v.lang.includes('zh'));
-                        if (zhVoices.length > 0) utterance.voice = zhVoices[0];
-                        utterance.pitch = 0.1; // Extremely low pitch to mask default female voice
-                    }
-                    utterance.rate = 0.8;
-                    utterance.onend = () => setIsTalking(false);
-                    utterance.onerror = () => setIsTalking(false);
-                    window.speechSynthesis.speak(utterance);
+                } catch {
+                    speakReply(toSpeak, () => setIsTalking(false));
                 }
             } else {
                 setIsTalking(false);

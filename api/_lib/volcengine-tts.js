@@ -70,7 +70,6 @@ export function streamTTS(text, avatarType = 'companion', voiceId, onChunk, onDo
         const requestId = crypto.randomUUID();
         const audioChunks = [];
 
-        console.log(`[VolcTTS] Synthesizing: voice=${internalVoice}, speed=${speedRatio}, text="${text.slice(0, 30)}..."`);
 
         const ws = new WebSocket(TTS_WSS, {
             headers: {
@@ -168,7 +167,7 @@ export function streamTTS(text, avatarType = 'companion', voiceId, onChunk, onDo
                 const fullAudio = Buffer.concat(audioChunks);
                 resolve(fullAudio);
             }
-            // If no chunks received and not already resolved, reject
+            else reject(new Error('Speech socket closed before any audio arrived'));
         });
 
         // Safety timeout: 30s
