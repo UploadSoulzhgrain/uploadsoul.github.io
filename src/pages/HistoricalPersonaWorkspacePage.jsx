@@ -77,7 +77,7 @@ const HistoricalPersonaWorkspacePage = () => {
     return [...new Set(all)].slice(0, 8);
   }, [fragments]);
 
-  const openCollector = () => navigate(`/mvp-china?persona_type=historical&profile_id=${profileId}`);
+  const openCollector = () => navigate(`/studio?persona_type=historical&profile_id=${profileId}`);
 
   return (
     <div className="min-h-screen bg-black text-[#d4af37]" style={{ fontFamily: "'Noto Serif SC','STSong','Songti SC','SimSun',serif" }}>

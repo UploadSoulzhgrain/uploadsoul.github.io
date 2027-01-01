@@ -76,7 +76,7 @@ const LegacyAssetWorkspacePage = () => {
     visual: assets.filter(item => item.asset_type === 'image' || item.asset_type === 'video').length
   }), [assets, fragments]);
 
-  const openCollector = () => navigate(`/mvp-china?persona_type=immortality&profile_id=${profileId}`);
+  const openCollector = () => navigate(`/studio?persona_type=immortality&profile_id=${profileId}`);
 
   return (
     <div className="min-h-screen bg-tech-mesh text-white">

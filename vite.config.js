@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'path'
+import { reunionLocal } from './tools/reunion-local.mjs'
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
     react(),
+    reunionLocal(),
   ],
   resolve: {
     alias: {
@@ -44,7 +46,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: '127.0.0.1',
-    open: true,
+    open: !process.argv.includes('5814'),
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:3000',

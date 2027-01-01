@@ -1,0 +1,31 @@
+.soul-hero{position:relative;isolation:isolate;min-height:clamp(590px,82svh,900px);display:flex;align-items:center;padding:80px max(7vw,calc((100vw - 1240px)/2));background:#090a10;color:#faf5e9;overflow:hidden}
+.soul-hero::before,.soul-hero::after{content:"";position:absolute;inset:0;z-index:-1}
+.soul-hero::before{background:url(/reunion/coast.png) 50% 57%/cover;transform:scaleX(-1);filter:saturate(.8)}
+.soul-hero::after{background:linear-gradient(90deg,#090a10f5 1%,#090a10ce 25%,#090a1055 63%,transparent 88%),linear-gradient(#090a1052,transparent 40%,#090a1036 60%,#090a10 100%)}
+.soul-copy{max-width:675px;padding-bottom:4vh}
+.soul-copy h1{font:500 clamp(48px,6.3vw,97px)/1.1 Georgia,'Noto Serif SC',serif;letter-spacing:-.04em;color:#f5dfaf}
+.soul-copy h1 span{font-size:.65em;letter-spacing:.05em;white-space:nowrap}
+.soul-line{font-size:clamp(16px,1.4vw,21px);color:#fff7ed;max-width:29em;line-height:1.9;margin:24px 0 36px;text-wrap:balance}
+.soul-actions,.soul-stories,.soul-actions button,.soul-copy a,.soul-actions span{display:flex;align-items:center;gap:11px}
+.soul-actions{gap:28px;flex-wrap:wrap}
+.soul-actions span{border-radius:50%;width:36px;height:36px;justify-content:center;padding-left:2px;border:1px solid #f4e4cc96}
+.soul-main{border-radius:99px;background:#efc585;color:#251d11;padding:16px 31px;font-weight:650;transition:background .2s}
+.soul-main:hover{background:#ffe0ac}
+.soul-stories{gap:26px;margin-top:44px;font-size:14px;color:#e4d6bd}
+.soul-stories a:hover,.soul-actions button:hover{color:#ffdfad}
+.soul-caption{position:absolute;bottom:8%;right:7%;text-align:right;color:#f8edde;font:italic 18px/1.7 Georgia,'Noto Serif SC',serif;max-width:45%}
+.soul-caption small{display:inline-flex;align-items:center;gap:12px;color:#ebc990;font:14px/2.2 system-ui}
+.soul-caption small:before{content:"";height:1px;background:#ebc990;width:30px}
+dialog.soul-film{position:fixed;inset:0;margin:auto;border:none;border-radius:18px;max-width:94vw;max-height:90dvh;padding:0;background:#18171a;overflow:hidden;color:white;z-index:100}
+dialog.soul-film:not([open]){display:none}
+.soul-film::backdrop{background:#05050bcf;backdrop-filter:blur(10px)}
+dialog.soul-film video{max-width:94vw;height:86dvh;object-fit:contain}
+.soul-film button{position:absolute;right:14px;top:14px;z-index:2;display:grid;place-items:center;border-radius:50%;background:#0a0a0da8;width:44px;height:44px}
+@media(max-width:740px){.soul-hero{padding:76px 6% 170px;min-height:78svh;align-items:center}
+.soul-hero::before{background-position:27% 50%}
+.soul-hero::after{background:linear-gradient(90deg,#090a10cc,#090a1028),linear-gradient(#090a1066,transparent 50%,#090a10)}
+.soul-copy h1{font-size:clamp(37px,11vw,69px)}
+.soul-copy{padding:0}.soul-line{font-size:16px;max-width:18em;margin:20px 0 28px}
+.soul-main{padding:14px 19px}.soul-actions{font-size:14px;gap:16px}.soul-stories{margin-top:32px}
+.soul-caption{max-width:88%;font-size:16px;bottom:6%}
+}

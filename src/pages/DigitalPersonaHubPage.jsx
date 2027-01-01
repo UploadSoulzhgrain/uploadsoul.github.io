@@ -102,7 +102,7 @@ function workspacePath(profile, fallbackType = 'immortality') {
   const mode = profile.metadata?.mode;
   if (personaType === 'historical') return `/digital-rebirth/historical/${profile.id}`;
   if (mode === 'asset_vault') return `/digital-immortality/assets/${profile.id}`;
-  return `/mvp-china?persona_type=${personaType}&profile_id=${profile.id}`;
+  return `/studio?persona_type=${personaType}&profile_id=${profile.id}`;
 }
 
 function formatDate(value) {

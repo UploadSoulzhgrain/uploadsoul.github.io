@@ -56,7 +56,7 @@ const getProfileWorkspace = (profile) => {
   if (!profile?.id) return '/dashboard';
   if (profile.persona_type === 'historical') return `/digital-rebirth/historical/${profile.id}`;
   if (profile.metadata?.mode === 'asset_vault' || profile.relationship === 'legacy') return `/digital-immortality/assets/${profile.id}`;
-  return `/mvp-china?persona_type=${encodeURIComponent(profile.persona_type || 'immortality')}&profile_id=${encodeURIComponent(profile.id)}`;
+  return `/studio?persona_type=${encodeURIComponent(profile.persona_type || 'immortality')}&profile_id=${encodeURIComponent(profile.id)}`;
 };
 
 const DashboardPage = () => {
@@ -200,9 +200,9 @@ const DashboardPage = () => {
       bg: 'bg-blue-500/20'
     },
     {
-      title: '测试工作台',
-      note: '验证声音、形象、记忆、对话和溯源的完整链路。',
-      to: '/mvp-china',
+      title: '我的数字分身',
+      note: '整理照片、声音和记忆，继续上次的对话。',
+      to: '/studio',
       icon: Sparkles,
       color: 'text-purple-400',
       bg: 'bg-purple-500/20'
@@ -416,7 +416,7 @@ const DashboardPage = () => {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <Link to={getProfileWorkspace(profile)} className="text-amber-500 hover:text-white text-sm font-medium mr-4">进入</Link>
-                        <Link to={`/mvp-china?persona_type=${encodeURIComponent(profile.persona_type || 'immortality')}&profile_id=${encodeURIComponent(profile.id)}`} className="text-gray-500 hover:text-white text-sm">采集</Link>
+                        <Link to={`/studio?persona_type=${encodeURIComponent(profile.persona_type || 'immortality')}&profile_id=${encodeURIComponent(profile.id)}`} className="text-gray-500 hover:text-white text-sm">采集</Link>
                       </td>
                     </tr>
                   ))}

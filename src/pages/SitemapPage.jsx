@@ -39,8 +39,7 @@ const SitemapPage = () => {
       links: [
         { path: '/start-experience', name: t('sitemap.pages.startExperience') },
         { path: '/digital-human-experience', name: t('sitemap.pages.digitalHumanExperience') },
-        { path: '/mvp-china', name: t('home.hero.mvpChina') },
-        { path: '/mvp-test', name: t('home.hero.mvpTest') },
+        { path: '/studio', name: t('home.hero.studio', '我的数字分身') },
       ]
     },
     {
@@ -121,4 +120,4 @@ const SitemapPage = () => {
   );
 };
 
-export default SitemapPage; 
+export default SitemapPage;

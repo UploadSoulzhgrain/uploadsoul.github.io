@@ -18,8 +18,7 @@ import DigitalHumanPage from './pages/DigitalHumanPage'
 import ShopPage from './pages/ShopPage'
 import VirtualLovePage from './pages/VirtualLovePage'
 import DigitalHumanExperiencePage from './pages/DigitalHumanExperiencePage'
-import MVPTestPage from './pages/MVPTestPage'
-import MVPChinaPage from './pages/MVPChinaPage'
+const Studio = React.lazy(() => import('./reunion/Studio.jsx'))
 import WarmStoriesPage from './pages/WarmStoriesPage'
 import DigitalPersonaHubPage from './pages/DigitalPersonaHubPage'
 import LegacyAssetWorkspacePage from './pages/LegacyAssetWorkspacePage'
@@ -92,12 +91,13 @@ const AppLayout = () => {
   const { lang } = useParams();
   const location = useLocation();
   const hideHeaderFooterRoutes = ['/companion', '/speak-bar'];
-  const shouldHideHeaderFooter = hideHeaderFooterRoutes.some(route => location.pathname.includes(route));
+  const inStudio = /\/(studio|mvp-test|mvp-china|reunion)\/?$/.test(location.pathname);
+  const shouldHideHeaderFooter = inStudio || hideHeaderFooterRoutes.some(route => location.pathname.includes(route));
 
   return (
     <div className="min-h-screen flex flex-col">
       <LanguageSync lang={lang} />
-      <AnalyticsTracker />
+      {!inStudio && <AnalyticsTracker />}
       {!shouldHideHeaderFooter && <Header />}
       <main className="flex-grow">
         <Outlet />
@@ -111,6 +111,7 @@ const AppLayout = () => {
 const BusinessRoutes = () => (
   <>
     <Route index element={<HomePage />} />
+    <Route path="index.html" element={<HomePage />} />
     <Route path="dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
     <Route path="login" element={<LoginPage />} />
     <Route path="forgot-password" element={<ForgotPasswordPage />} />
@@ -156,8 +157,9 @@ const BusinessRoutes = () => (
     <Route path="privacy" element={<PrivacyPage />} />
     <Route path="terms" element={<TermsPage />} />
     <Route path="sitemap" element={<SitemapPage />} />
-    <Route path="mvp-test" element={<MVPTestPage />} />
-    <Route path="mvp-china" element={<MVPChinaPage />} />
+    {['studio', 'reunion', 'mvp-test', 'mvp-china'].map(path =>
+      <Route key={path} path={path} element={<React.Suspense fallback={<div role="status" className="p-10 text-amber-200">UploadSoul</div>}><Studio /></React.Suspense>} />
+    )}
     <Route path="digital-world" element={<DigitalWorldPage />} />
     <Route path="our-stories" element={<WarmStoriesPage />} />
     <Route path="founder-column" element={<FounderColumnPage />} />
@@ -199,6 +201,7 @@ function App() {
 
           {/* B. 根路径匹配 (默认中文) */}
           <Route path="/" element={<AppLayout />}>
+            <Route path="classic" element={<HomePage />} />
             {BusinessRoutes()}
           </Route>
         </Routes>

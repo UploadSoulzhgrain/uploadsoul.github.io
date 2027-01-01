@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-labelledby="ttl dsc" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title id="ttl">从一份人物档案到一个能交流的数字分身</title>
+<desc id="dsc">公共首页 → 为自己或重要的人建档 → 添加资料 → 见面。一个账号可在同一浏览器管理多个独立分身。</desc>
+<rect x="0" y="0" width="1600" height="1120" rx="0" fill="#f8f8f3" stroke="none" ></rect>
+<rect x="0" y="0" width="1600" height="9" rx="0" fill="#146756" stroke="none" ></rect>
+<rect x="58" y="39" width="42" height="42" rx="21" fill="#146756" stroke="none" ></rect>
+<path d="M65 59q14 14 28 0M68 55q11 11 22 0M72 51q7 7 14 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ></path>
+<rect x="77" y="46" width="4" height="4" rx="2" fill="#ffc078" stroke="none" ></rect>
+<text x="113" y="70" font-size="29" fill="#163b37" font-weight="700" text-anchor="start" font-family="Georgia, serif">UploadSoul</text>
+<text x="323" y="69" font-size="18" fill="#465e60" font-weight="600" text-anchor="start" >技术架构    /    01</text>
+<text x="1540" y="69" font-size="20" fill="#146756" font-weight="600" text-anchor="end" >本机已运行    ·    无付费 API</text>
+<text x="58" y="139" font-size="41" fill="#163b37" font-weight="700" text-anchor="start" >从一份人物档案到一个能交流的数字分身</text>
+<text x="60" y="184" font-size="22" fill="#465e60" font-weight="400" text-anchor="start" >公共首页 → 为自己或重要的人建档 → 添加资料 → 见面。一个账号可在同一浏览器管理多个独立分身。</text>
+<path d="M60 211H1540" fill="none" stroke="#c7d4cf" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ></path>
+<text x="60" y="254" font-size="19" fill="#146756" font-weight="700" text-anchor="start" >A</text>
+<text x="105" y="254" font-size="24" fill="#146756" font-weight="700" text-anchor="start" >对话与呈现</text>
+<text x="1540" y="254" font-size="19" fill="#465e60" font-weight="400" text-anchor="end" >浏览器    ⇄    本机网关 5814    ⇄    语音和人像 8765  /  语言模型 8766</text>
+<rect x="60" y="275" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="78" y="291" width="41" height="41" rx="12" fill="#e3f1e9" stroke="none" ></rect>
+<g transform="translate(85,298) scale(.84)"><path d="M11 7a5 5 0 0 1 10 0v9a5 5 0 0 1-10 0zM6 13v2a10 10 0 0 0 20 0v-2M16 25v5M12 30h8" stroke="#146756" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="132" y="320" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >说话或打字</text>
+<text x="80" y="362" font-size="19" fill="#146756" font-weight="600" text-anchor="start" >React  ·  Web Audio</text>
+<text x="80" y="395" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >麦克风检测说话和停顿</text>
+<text x="80" y="421" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >允许打断，也能纯文字交流</text>
+<path d="M406 357 L431 357" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<path d="M431 357m-8 -6 8 6 -8 6" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<rect x="441" y="275" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="459" y="291" width="41" height="41" rx="12" fill="#e3f1e9" stroke="none" ></rect>
+<g transform="translate(466,298) scale(.84)"><path d="M2 13v6M7 8v16M12 3v26M17 10v12M22 6v20M27 12v8" stroke="#146756" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="513" y="320" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >普通话转文字</text>
+<text x="461" y="362" font-size="19" fill="#146756" font-weight="600" text-anchor="start" >SenseVoice  ·  sherpa-onnx</text>
+<text x="461" y="395" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >语音在本机转写为文字</text>
+<text x="461" y="421" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >键盘输入直接进入对话</text>
+<path d="M787 357 L812 357" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<path d="M812 357m-8 -6 8 6 -8 6" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<rect x="822" y="275" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="840" y="291" width="41" height="41" rx="12" fill="#e3f1e9" stroke="none" ></rect>
+<g transform="translate(847,298) scale(.84)"><path d="M3 13h6V7h13v6h6v13h-7v-6H10v6H3ZM16 7V1M13 14h.2M19 14h.2" stroke="#146756" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="894" y="320" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >组织回答</text>
+<text x="842" y="362" font-size="19" fill="#146756" font-weight="600" text-anchor="start" >Qwen3 1.7B  ·  llama.cpp</text>
+<text x="842" y="395" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >结合近期对话和已确认记忆</text>
+<text x="842" y="421" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >问候、明确回忆可直接回复</text>
+<path d="M1168 357 L1193 357" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<path d="M1193 357m-8 -6 8 6 -8 6" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<rect x="1203" y="275" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="1221" y="291" width="41" height="41" rx="12" fill="#e3f1e9" stroke="none" ></rect>
+<g transform="translate(1228,298) scale(.84)"><path d="M2 4h28v20H2ZM10 29h12M16 24v5M10 21q6-7 12 0M12 11a4 4 0 1 0 8 0a4 4 0 1 0-8 0" stroke="#146756" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="1275" y="320" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >听到声音，看到表情</text>
+<text x="1223" y="362" font-size="19" fill="#146756" font-weight="600" text-anchor="start" >VITS  ·  WebGL</text>
+<text x="1223" y="395" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >合成音色，按音量驱动口型</text>
+<text x="1223" y="421" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >表情、眨眼、头部动作与字幕</text>
+<path d="M880 506 L880 449" fill="none" stroke="#295e89" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<path d="M880 449m-6 8 6 -8 6 8" fill="none" stroke="#295e89" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<text x="860" y="492" font-size="17" fill="#295e89" font-weight="400" text-anchor="end" >记忆与口吻</text>
+<text x="60" y="495" font-size="19" fill="#295e89" font-weight="700" text-anchor="start" >B</text>
+<text x="105" y="495" font-size="24" fill="#295e89" font-weight="700" text-anchor="start" >记忆如何积累</text>
+<text x="1540" y="495" font-size="19" fill="#465e60" font-weight="400" text-anchor="end" >分身生成的回答不会自动成为家庭史。</text>
+<rect x="60" y="516" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="78" y="532" width="41" height="41" rx="12" fill="#e5eff6" stroke="none" ></rect>
+<g transform="translate(85,539) scale(.84)"><path d="M3 5h26v22H3ZM4 23l7-9 6 7 4-4 8 9M19 11a2 2 0 1 0 4 0a2 2 0 1 0-4 0" stroke="#295e89" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="132" y="561" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >资料采集</text>
+<text x="80" y="603" font-size="19" fill="#295e89" font-weight="600" text-anchor="start" >文本  ·  音视频  ·  照片</text>
+<text x="80" y="636" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >可附照片或导入 LoomInk 原文</text>
+<text x="80" y="662" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >聊天时提取你说过的新信息</text>
+<path d="M406 598 L431 598" fill="none" stroke="#295e89" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<path d="M431 598m-8 -6 8 6 -8 6" fill="none" stroke="#295e89" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<rect x="441" y="516" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="459" y="532" width="41" height="41" rx="12" fill="#e5eff6" stroke="none" ></rect>
+<g transform="translate(466,539) scale(.84)"><path d="M6 2h13l7 7v21H6ZM19 2v8h7M11 15h10M11 20h10M11 25h6" stroke="#295e89" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="513" y="561" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >草稿与纠正</text>
+<text x="461" y="603" font-size="19" fill="#295e89" font-weight="600" text-anchor="start" >本机转写  ·  分类</text>
+<text x="461" y="636" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >核对往事、近况、说话习惯</text>
+<text x="461" y="662" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >可在本次对话里纠正口吻</text>
+<path d="M787 598 L812 598" fill="none" stroke="#295e89" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<path d="M812 598m-8 -6 8 6 -8 6" fill="none" stroke="#295e89" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<rect x="822" y="516" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="840" y="532" width="41" height="41" rx="12" fill="#e5eff6" stroke="none" ></rect>
+<g transform="translate(847,539) scale(.84)"><path d="M4 7c0-7 24-7 24 0s-24 7-24 0v18c0 7 24 7 24 0V7M4 16c0 7 24 7 24 0" stroke="#295e89" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="894" y="561" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >确认并检索</text>
+<text x="842" y="603" font-size="19" fill="#295e89" font-weight="600" text-anchor="start" >IndexedDB  ·  中文词组匹配</text>
+<text x="842" y="636" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >保存经核对的内容和附件</text>
+<text x="842" y="662" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >检索相关片段，供下次接话</text>
+<path d="M1168 598 L1193 598" fill="none" stroke="#295e89" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<path d="M1193 598m-8 -6 8 6 -8 6" fill="none" stroke="#295e89" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<rect x="1203" y="516" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="1221" y="532" width="41" height="41" rx="12" fill="#e5eff6" stroke="none" ></rect>
+<g transform="translate(1228,539) scale(.84)"><path d="M3 16a13 13 0 1 0 26 0a13 13 0 1 0-26 0M10 15l5 5 8-9" stroke="#295e89" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="1275" y="561" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >备份与恢复</text>
+<text x="1223" y="603" font-size="19" fill="#295e89" font-weight="600" text-anchor="start" >Web Crypto  ·  JSON</text>
+<text x="1223" y="636" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >可选密码加密，每个分身单独导出</text>
+<text x="1223" y="662" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >浏览器内的工作副本未加密</text>
+<text x="60" y="735" font-size="19" fill="#146756" font-weight="700" text-anchor="start" >C</text>
+<text x="105" y="735" font-size="24" fill="#146756" font-weight="700" text-anchor="start" >建立独立的分身档案</text>
+<text x="1540" y="735" font-size="19" fill="#465e60" font-weight="400" text-anchor="end" >网站首页展示创始人短片。新档案不使用任何家庭样本，形象和录音均可后补。</text>
+<rect x="60" y="756" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="78" y="772" width="41" height="41" rx="12" fill="#e3f1e9" stroke="none" ></rect>
+<g transform="translate(85,779) scale(.84)"><path d="M6 2h13l7 7v21H6ZM19 2v8h7M11 15h10M11 20h10M11 25h6" stroke="#146756" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="132" y="801" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >选择分身</text>
+<text x="80" y="843" font-size="19" fill="#146756" font-weight="600" text-anchor="start" >React  ·  Supabase Auth</text>
+<text x="80" y="876" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >访客或登录账号下创建档案</text>
+<text x="80" y="902" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >按人物隔离记忆和原始资料</text>
+<path d="M406 838 L431 838" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<path d="M431 838m-8 -6 8 6 -8 6" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<rect x="441" y="756" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="459" y="772" width="41" height="41" rx="12" fill="#e3f1e9" stroke="none" ></rect>
+<g transform="translate(466,779) scale(.84)"><path d="M15 2L4 8l2 13 9 9 10-8 3-14ZM4 8l12 9L28 8M15 2l1 15-10 4M16 17l9 5M16 17l-1 13" stroke="#146756" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="513" y="801" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >建立形象</text>
+<text x="461" y="843" font-size="19" fill="#146756" font-weight="600" text-anchor="start" >MediaPipe  ·  WebGL</text>
+<text x="461" y="876" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >单人照片提取 478 个关键点</text>
+<text x="461" y="902" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >可保留原照或选择动态形象</text>
+<path d="M787 838 L812 838" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<path d="M812 838m-8 -6 8 6 -8 6" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<rect x="822" y="756" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="840" y="772" width="41" height="41" rx="12" fill="#e3f1e9" stroke="none" ></rect>
+<g transform="translate(847,779) scale(.84)"><path d="M2 13v6M7 8v16M12 3v26M17 10v12M22 6v20M27 12v8" stroke="#146756" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="894" y="801" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >选择声音与表达</text>
+<text x="842" y="843" font-size="19" fill="#146756" font-weight="600" text-anchor="start" >录音  ·  听写  ·  语速估算</text>
+<text x="842" y="876" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >保存原声，用合成音色交流</text>
+<text x="842" y="902" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >口吻纠错可作为下次回答示例</text>
+<path d="M1168 838 L1193 838" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<path d="M1193 838m-8 -6 8 6 -8 6" fill="none" stroke="#146756" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ></path>
+<rect x="1203" y="756" width="337" height="164" rx="16" fill="#fff" stroke="#c7d4cf" stroke-width="1.5" ></rect>
+<rect x="1221" y="772" width="41" height="41" rx="12" fill="#e3f1e9" stroke="none" ></rect>
+<g transform="translate(1228,779) scale(.84)"><path d="M2 4h28v20H2ZM10 29h12M16 24v5M10 21q6-7 12 0M12 11a4 4 0 1 0 8 0a4 4 0 1 0-8 0" stroke="#146756" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></g>
+<text x="1275" y="801" font-size="23" fill="#163b37" font-weight="700" text-anchor="start" >进入会面环境</text>
+<text x="1223" y="843" font-size="19" fill="#146756" font-weight="600" text-anchor="start" >书房  /  海边</text>
+<text x="1223" y="876" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >共用 A 的通话界面</text>
+<text x="1223" y="902" font-size="18" fill="#465e60" font-weight="400" text-anchor="start" >切换年龄和场景不改变记忆</text>
+<rect x="60" y="983" width="1480" height="84" rx="16" fill="#143f39" stroke="none" ></rect>
+<text x="87" y="1034" font-size="22" fill="#d4f1dc" font-weight="700" text-anchor="start" >当前效果边界</text>
+<text x="288" y="1034" font-size="20" fill="#fff" font-weight="400" text-anchor="start" >使用已确认记忆检索和可撤销的对话示例。尚未训练个人模型，未启用声音克隆、云同步或生成式视频。</text>
+<text x="60" y="1101" font-size="17" fill="#465e60" font-weight="400" text-anchor="start" >UploadSoul  ·  传灵      /      数字分身平台      /      v0.4</text>
+<text x="1540" y="1101" font-size="17" fill="#465e60" font-weight="600" text-anchor="end" >01    /    02</text>
+</svg>

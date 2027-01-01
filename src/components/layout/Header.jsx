@@ -23,8 +23,7 @@ const Header = () => {
     '/shop',
     '/vr',
     '/all-in-one',
-    '/mvp-china',
-    '/mvp-test',
+    '/studio',
     '/digital-world',
     '/start-experience',
     '/digital-human-experience',
@@ -33,6 +32,7 @@ const Header = () => {
   ];
 
   const navItems = [
+    { to: '/studio', label: t('home.hero.studio', '我的数字分身') },
     { to: '/companion', label: t('header.companion', '情感陪伴') },
     { to: '/virtual-pet', label: t('header.pet', '虚拟宠物') },
     { to: '/virtual-love', label: t('header.virtualLove', '虚拟恋爱') },
