@@ -233,7 +233,7 @@ export default function Studio(){
   const {user,session}=useAuth()
   const location=useLocation(),navigate=useNavigate()
   const {l}=useLocalizedNavigate()
-  const home=import.meta.env.VITE_STUDIO_STANDALONE==='1'?'https://www.uploadsoul.com/':l('/')
+  const home=l('/')
   return <StudioSession key={(user?.id||'local')+location.search} owner={user?.id} session={session}
-    query={location.search} home={home} onHome={()=>home.startsWith('https:')?window.location.assign(home):navigate(home)}/>
+    query={location.search} home={home} onHome={()=>navigate(home)}/>
 }

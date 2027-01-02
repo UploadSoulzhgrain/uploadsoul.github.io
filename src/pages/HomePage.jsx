@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Feather, Play, Sparkles, X } from 'lucide-react';
+import { BookOpen, Feather, Play, Sparkles } from 'lucide-react';
 import './homepage-refined.css';
+import HomeFilm from './HomeFilm';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { Helmet } from 'react-helmet-async';
@@ -13,11 +14,11 @@ const HomePage = () => {
   const { user } = useAuth();
   const { navigate, l } = useLocalizedNavigate();
   const dialog = React.useRef(null);
-  const movie = React.useRef(null);
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith('zh');
-  const storyUrl = 'https://res.cloudinary.com/dj2eotipq/video/upload/v1771177153/数字重生故事_p0brpq.mp4';
-  const local = window.location.port === '5814' && ['localhost','127.0.0.1'].includes(window.location.hostname);
+  const preview=import.meta.env.VITE_STUDIO_STANDALONE==='1'
+  const href=path=>preview?'https://www.uploadsoul.com'+l(path):l(path)
+  const go=path=>preview&&!path.startsWith('/studio')?window.location.assign(href(path)):navigate(path)
 
   const publicBrowsePaths = [
     '/companion',
@@ -35,6 +36,7 @@ const HomePage = () => {
   ];
 
   const handleAction = (path) => {
+    if(preview)return go(path)
     const localizedPath = l(path);
     const canBrowse = publicBrowsePaths.some(item => path === item || path.startsWith(`${item}/`) || path.startsWith(`${item}?`));
     if (user || canBrowse) {
@@ -131,25 +133,17 @@ const HomePage = () => {
           <h1 id="soul-label">UploadSoul <span>传灵</span></h1>
           <p className="soul-line">{zh?'用照片、声音和故事，留下一个能对话的数字分身。':'Create a digital likeness from photos, voices and memories. Talk together again.'}</p>
           <div className="soul-actions">
-            <Link className="soul-main" to={l('/studio')}><Sparkles size={19}/>{zh?'开启数字分身':'Get started'}</Link>
-            <button type="button" onClick={()=>{dialog.current.showModal();movie.current.play().catch(()=>{})}}><span><Play size={14} fill="currentColor"/></span>{zh?'观看短片':'Watch the film'}</button>
+            <Link className="soul-main" to={preview?'/studio':l('/studio')}><Sparkles size={19}/>{zh?'开启数字分身':'Get started'}</Link>
+            <button type="button" onClick={()=>dialog.current.showModal()}><span><Play size={14} fill="currentColor"/></span>{zh?'观看短片':'Watch the film'}</button>
           </div>
           <div className="soul-stories">
-            <Link to={l('/our-stories')}><BookOpen size={16}/>{t('home.features.warmStories.title')}</Link>
-            <Link to={l('/founder-column')}><Feather size={16}/>{t('home.features.founderColumn.title')}</Link>
+            <Link to={href('/our-stories')}><BookOpen size={16}/>{t('home.features.warmStories.title')}</Link>
+            <Link to={href('/founder-column')}><Feather size={16}/>{t('home.features.founderColumn.title')}</Link>
           </div>
+          <div className="soul-caption"><blockquote>{t('home.hero.founderQuote')}</blockquote><small>{t('home.hero.founderLabel')}</small></div>
         </div>
-        <div className="soul-caption"><blockquote>{t('home.hero.founderQuote')}</blockquote><small>{t('home.hero.founderLabel')}</small></div>
+        <HomeFilm zh={zh} dialog={dialog}/>
       </section>
-      <dialog ref={dialog} className="video-demo-section soul-film" aria-label={t('home.videoDemo.title')}
-        onClose={()=>movie.current.pause()} onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
-        <button aria-label={zh?'关闭':'Close'} onClick={()=>dialog.current.close()}><X size={22}/></button>
-        <video ref={movie} muted loop playsInline controls preload="none">
-          {local&&<source src="/__reunion/story" type="video/mp4"/>}
-          <source src={storyUrl} type="video/mp4"/>
-          {t('home.videoDemo.playHint')}
-        </video>
-      </dialog>
       {/* 功能区 - 极简卡片 */}
       <section className="py-24 px-4">
         <div className="max-w-6xl mx-auto">
@@ -218,7 +212,7 @@ const HomePage = () => {
           ].map((item) => (
             <button
               key={item.to}
-              onClick={() => item.protected ? handleAction(item.to) : navigate(l(item.to))}
+              onClick={() => item.protected ? handleAction(item.to) : go(item.to)}
               className="px-5 py-2.5 rounded-full border border-white/10 text-white/60 hover:text-white hover:border-white/30 hover:bg-white/5 transition-all text-sm flex items-center gap-2 focus:outline-none"
             >
               <span>{item.icon}</span>

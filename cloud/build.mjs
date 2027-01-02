@@ -16,6 +16,11 @@ await build({
   build:{outDir,emptyOutDir:true,sourcemap:false}
 })
 await mkdir(outDir+'/reunion',{recursive:true})
+await mkdir(outDir+'/film',{recursive:true})
+for(const name of ['meeting-540.mp4','meeting-900.mp4','meeting-cover.webp']){
+  await copyFile('dist/home-film/'+name,outDir+'/film/'+name)
+}
+await copyFile('public/assets/cloud_snowy_estate.png',outDir+'/assets/cloud_snowy_estate.png')
 for(const file of ['coast.png','study.png','portrait.png','middle.png','pcm.js']){
   await copyFile('public/reunion/'+file,outDir+'/reunion/'+file)
 }
@@ -25,5 +30,7 @@ await writeFile(outDir+'/_headers',`/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), geolocation=(), microphone=(self)
-  Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; img-src 'self' data: blob:; connect-src 'self' ${new URL(env.VITE_SUPABASE_URL).origin}
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' data: blob:; img-src 'self' data: blob: https://images.unsplash.com; connect-src 'self' ${new URL(env.VITE_SUPABASE_URL).origin}
+/film/*
+  Cache-Control: public, max-age=86400
 `)

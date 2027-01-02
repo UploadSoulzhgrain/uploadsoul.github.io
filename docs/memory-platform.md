@@ -1,6 +1,6 @@
 # UploadSoul 多用户记忆服务 v0.5
 
-[分身工作室预览](https://uploadsoul-memory.kingsleyzhang2011.workers.dev/studio) · [登录](https://uploadsoul-memory.kingsleyzhang2011.workers.dev/login) · [本机服务与备份](reunion-local.md)
+[首页演示](https://uploadsoul-memory.kingsleyzhang2011.workers.dev/) · [分身工作室预览](https://uploadsoul-memory.kingsleyzhang2011.workers.dev/studio) · [登录](https://uploadsoul-memory.kingsleyzhang2011.workers.dev/login) · [本机服务与备份](reunion-local.md)
 
 预览环境与正式站使用同一 Supabase 项目的登录身份。浏览器按域名隔离本地数据。预览站、本机开发站和正式站的访客档案彼此独立。需要移动访客资料时，先在原浏览器导出加密备份，再用目标账号登录，从备份新建。
 
@@ -43,12 +43,16 @@
 
 ~~~powershell
 node --test tests/reunion.test.mjs tests/personas.test.mjs tests/learning.test.mjs tests/cloud.test.mjs
+node tools/prepare-home-film.mjs
 node cloud/build.mjs
 wrangler d1 migrations apply uploadsoul-memory --remote --config cloud/wrangler.jsonc
 wrangler deploy --keep-vars --config cloud/wrangler.jsonc
 node tests/vault.e2e.cjs
+node tests/film.e2e.cjs
 ~~~
 
-独立预览构建仅打包工作室和列出的演示资源。不要把本机开发目录或整个 public 目录作为 Worker 的资源目录。旧站的正式发布流程独立，当前分支不切换主域名。
+独立预览构建仅打包首页、工作室和指定演示资源。不要把本机开发目录或整个 public 目录作为 Worker 的资源目录。旧站的正式发布流程独立，当前分支不切换主域名。
+
+首页使用经授权公开的静音演示片，与私人档案分开。准备命令使用 FFmpeg 和 ffprobe，默认从仓库上级目录读取原版 MOV，也可以将原片路径作为参数。仅去除上下黑边，输出 540 × 864 和 900 × 1440 的 H.264 MP4、首帧 WebP 到 dist/home-film。清空 dist 或重新执行整站默认构建后，请在工作室预览构建前再运行准备命令。Cloudflare 以静态文件方式托管这些网页版本。视频和原片不加入 Git，未改写原片或删除 Cloudinary 原有文件。只发布代码的整站构建会引用已托管的网页版本。
 
 tests/cloud.test.mjs 默认使用内存 SQLite 和对象存储替身。提供 UPLOADSOUL_BINDING_CONFIG 时可用 Wrangler 远程绑定复测指定的测试库和桶。身份在 Node 进程内模拟，真实 Supabase 令牌不进入测试。tests/vault.e2e.cjs 通过 Playwright 测试已发布的页面，模拟登录和档案网络响应。真实账号验收需在预览站完成一次正常登录、加密上传和另一浏览器的恢复。不要将密码、令牌或用户档案写入日志。

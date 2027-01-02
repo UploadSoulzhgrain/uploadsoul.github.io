@@ -1,10 +1,7 @@
-import { existsSync, createReadStream, statSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { retrieve } from '../src/reunion/mind.js'
 
 const voice = 'http://127.0.0.1:8765'
 const model = 'http://127.0.0.1:8766'
-const story = resolve(process.cwd(), '../数字重生故事.MOV')
 const json = (res, data, status=200) => {
   res.statusCode = status
   res.setHeader('Content-Type','application/json; charset=utf-8')
@@ -48,20 +45,7 @@ async function handle(req,res) {
   const route = req.url.split('?')[0]
   if (route === '/health') {
     const [local,llm] = await Promise.all([available(voice),available(model)])
-    return json(res,{...local, llm:llm.status === 'ok',story:existsSync(story)})
-  }
-  if (route === '/story' && existsSync(story)) {
-    const size=statSync(story).size
-    const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/)
-    const start=Number(range?.[1]||0),end=Math.min(Number(range?.[2] || size-1),size-1)
-    if(start>end)return json(res,{},416)
-    res.setHeader('Accept-Ranges','bytes')
-    res.setHeader('Content-Type','video/mp4')
-    if(range){res.statusCode=206;res.setHeader('Content-Range','bytes '+start+'-'+end+'/'+size)}
-    res.setHeader('Content-Length',end-start+1)
-    const file=createReadStream(story,{start,end})
-    res.on('close',()=>file.destroy())
-    return file.pipe(res)
+    return json(res,{...local, llm:llm.status === 'ok'})
   }
   const limit={'/chat':200000,'/prepare':20000,'/asr':1200000,'/tts':4096,'/portrait':13000000}[route]
   if(!limit || req.method !== 'POST' || req.headers['x-reunion'] !== '1')return json(res,{},404)

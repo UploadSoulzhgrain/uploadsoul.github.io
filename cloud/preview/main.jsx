@@ -7,8 +7,25 @@ import {AuthProvider,useAuth} from '../../src/contexts/AuthContext'
 import '../../src/index.css'
 import Studio from '../../src/reunion/Studio'
 import Logo from '../../src/components/common/Logo'
+import {HelmetProvider} from 'react-helmet-async'
+import zh from '../../src/i18n/locales/zh-CN/translation.json'
+import en from '../../src/i18n/locales/en/translation.json'
+import HomePage from '../../src/pages/HomePage'
 
-i18n.use(initReactI18next).init({lng:'zh-CN',resources:{'zh-CN':{translation:{}}}})
+i18n.use(initReactI18next).init({lng:'zh-CN',resources:{'zh-CN':{translation:zh},en:{translation:en}}})
+export function Home(){
+  const {user}=useAuth()
+  return <HelmetProvider>
+    <header style={{background:'#0a0a10',padding:'16px 6vw',display:'flex',alignItems:'center',justifyContent:'space-between',color:'#efdfc1'}}>
+      <Link to="/"><Logo size="sm"/></Link>
+      <nav style={{display:'flex',gap:'22px',fontSize:14}}>
+        <Link to="/studio">我的分身</Link>
+        {!user&&<Link to="/login">登录</Link>}
+      </nav>
+    </header>
+    <HomePage/>
+  </HelmetProvider>
+}
 export function Login(){
   const {session,signIn}=useAuth()
   const [busy,setBusy]=useState(false),[error,setError]=useState('')
@@ -44,6 +61,7 @@ export function Login(){
   </div>
 }
 createRoot(document.getElementById('root')).render(<BrowserRouter><AuthProvider><Routes>
+  <Route path="/" element={<Home/>}/>
   <Route path="/login" element={<Login/>}/>
   <Route path="*" element={<Studio/>}/>
 </Routes></AuthProvider></BrowserRouter>)
