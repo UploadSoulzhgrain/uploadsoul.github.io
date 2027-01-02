@@ -99,3 +99,12 @@
 .studio-ops{margin-left:0}
 }
 @media(max-width:370px){.studio-types svg:last-child,.studio-tabs svg,.studio-finish .studio-row>span{display:none}.studio-finish .studio-row{justify-content:flex-end}.studio-identity p{font-size:13px}}
+.studio-account{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;color:#76522c;font-size:13px}
+.studio-account a{display:inline-flex;align-items:center;gap:7px}
+.studio .studio-cloud{width:min(460px,92vw);max-height:85svh;overflow:auto}
+.studio-cloud .studio-cloud-row{border-top:1px solid var(--rule);padding:16px 0}
+.studio-cloud-row .studio-row{margin-top:12px;color:var(--pine);flex-wrap:wrap}
+.studio-cloud-row strong{overflow-wrap:anywhere}
+.studio-cloud .us-cloud-ok{background:#eff1e2;color:#365336;padding:9px 14px;border-radius:10px}
+.studio-cloud-row small{display:block;margin-top:4px}
+.studio-cloud .studio-row button{font-size:14px}

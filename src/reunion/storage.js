@@ -1,4 +1,4 @@
-import {scopeKey,entryKey,describe} from './personas.js'
+import {scopeKey,entryKey,describe,newId} from './personas.js'
 let connection
 function db(){
   if(!connection)connection=new Promise((resolve,reject)=>{
@@ -34,17 +34,43 @@ export async function listPeople(owner){
     req.onerror=()=>reject(req.error)
   })
 }
-// The directory and its matching entry must commit (or fail) together.
-export async function putPerson(owner,id,data){
+// A local write preserves its comparison base until the entire sync has committed.
+export async function readRecord(owner,id){
+  const tx=(await db()).transaction('family')
+  const store=tx.objectStore('family')
+  const item=store.get(entryKey(owner,id)), summary=store.get(scopeKey(owner)+'summary/'+id)
+  return new Promise((resolve,reject)=>{
+    tx.oncomplete=()=>resolve(item.result?{data:item.result,sync:summary.result?.sync,clock:summary.result?.clock}:null)
+    tx.onabort=tx.onerror=()=>reject(tx.error)
+  })
+}
+export async function putPerson(owner,id,data,options={}){
   const key=entryKey(owner,id),summary=scopeKey(owner)+'summary/'+id
   const tx=(await db()).transaction('family','readwrite')
-  const store=tx.objectStore('family')
-  if(data){
+  const store=tx.objectStore('family'),prior=store.get(summary)
+  const clock=newId()
+  let conflict=false
+  prior.onsuccess=()=>{
+    const current=prior.result
+    if (('expected' in options && (!current || current.clock!==options.expected)) ||
+        (options.createOnly && current)) {
+      conflict=true
+      tx.abort()
+      return
+    }
+    if(!data){store.delete(key);store.delete(summary);return}
+    const sync='sync' in options?options.sync:current?.sync?{...current.sync,dirty:true}:null
+    if(options.fork){
+      const copy=newId()
+      store.put(options.fork,entryKey(owner,copy))
+      store.put({...describe(options.fork),id:copy,clock:newId()},scopeKey(owner)+'summary/'+copy)
+    }
     store.put(data,key)
-    store.put({...describe(data),id},summary)
-  }else{store.delete(key);store.delete(summary)}
+    store.put({...describe(data),id,clock,sync},summary)
+  }
   return new Promise((resolve,reject)=>{
-    tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error)
+    tx.oncomplete=()=>resolve(clock)
+    tx.onabort=tx.onerror=()=>reject(conflict?Error('本机档案已改变，请刷新后重试。'):tx.error)
   })
 }
 export function download(data){

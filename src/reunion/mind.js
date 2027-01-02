@@ -97,7 +97,8 @@ function example(input,known){
 
 export function personalize(memories, replacement, createdAt=Date.now()){
   const cueText=clean(replacement.cue).slice(0,400)
-  const sample={id:replacement.id,kind:'style',origin:'口吻纠正',confirmed:true,
+  const previous=memories.find(m=>m.kind==='style'&&(cueText?cue(m.cue)===cue(cueText):replacement.opening&&m.opening))
+  const sample={id:previous?.id||replacement.id,revision:(previous?.revision||0)+1,kind:'style',origin:'口吻纠正',confirmed:true,
     text:clean(replacement.text).slice(0,100),createdAt}
   if(cueText)sample.cue=cueText
   else if(replacement.opening)sample.opening=true
@@ -124,7 +125,7 @@ function catchUp(memory,noQuestions){
 }
 
 function voice(profile, memories) {
-  const habits = memories.filter(m => m.kind === 'style').slice(0,4).map(m=>m.text).join(' ')
+  const habits = memories.filter(m => m.kind === 'style'&&!m.cue&&!m.opening).slice(0,4).map(m=>m.text).join(' ')
   const nickname = clean(profile?.nickname) || habits.match(/(?:以后就|总是|平时|经常|常常|喜欢|习惯|爱)(?:叫我|喊我)[“「]?([\p{L}]{1,6})(?=[”」，。！!\s]|$)/u)?.[1] || ''
   const style = clean(profile?.style) + ' ' + habits
   return {

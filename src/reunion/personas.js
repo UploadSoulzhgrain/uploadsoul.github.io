@@ -27,7 +27,7 @@ export function normalizePersona(data){
   const base=createPersona(data.type)
   const photos=data.photos||[]
   const voices=data.voices||[]
-  const age=['middle','older'].includes(data.age)||photos.some(p=>p.id===data.age)?data.age:photos[0]?.id||'none'
+  const age=['middle','older','none'].includes(data.age)||photos.some(p=>p.id===data.age)?data.age:photos[0]?.id||'none'
   return {...base,profile:{...base.profile,...data.profile},age,photos,voices,
     scene:data.scene||base.scene,memories:data.memories||[],
     reference:voices.some(v=>v.id===data.reference)?data.reference:null,

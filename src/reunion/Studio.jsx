@@ -1,13 +1,14 @@
 import React,{useState,useRef,useEffect} from 'react'
 import {Link,useLocation,useNavigate} from 'react-router-dom'
-import {ArrowLeft,ArrowRight,AudioLines,BookOpen,Check,ChevronRight,Image as Photo,Plus,Trash2,UserRound,Video,Upload,Heart,HardDrive,Download} from 'lucide-react'
+import {ArrowLeft,ArrowRight,AudioLines,BookOpen,Check,ChevronRight,Image as Photo,Plus,Trash2,UserRound,Video,Upload,Cloud,Heart,HardDrive,Download} from 'lucide-react'
 import {useAuth} from '../contexts/AuthContext'
 import {useLocalizedNavigate} from '../hooks/useLocalizedNavigate'
 import Logo from '../components/common/Logo'
+import CloudDialog from './CloudDialog'
 import ArchiveDialog from './ArchiveDialog'
 import Reunion,{Settings,MemoryPanel} from './Reunion'
 import {entryKey,newId,personaTypes,createPersona,describe,normalizePersona,readRemoteProfile} from './personas'
-import {listPeople,load,putPerson,download} from './storage'
+import {listPeople,load,putPerson,download,readRecord} from './storage'
 import {readBackup} from './attachments'
 import './studio.css'
 
@@ -44,13 +45,14 @@ function Directory({people,open,add,remove,backup}){
     {people.map(p=><article className="studio-person" key={p.id}>
       <button className="studio-open" onClick={()=>open(p.id)}>
         <span>{Array.from(p.name)[0]||'人'}</span><div><strong>{p.name||'未命名'}</strong>
-          <small>{personaTypes[p.type].tag} · {p.confirmed} 条记忆{p.pending?' · '+p.pending+' 条待确认':''}</small></div>
+          <small>{personaTypes[p.type].tag} · {p.confirmed} 条记忆{p.pending?' · '+p.pending+' 条待确认':''}</small>
+          {p.sync&&<small>{p.sync.dirty?'有本机修改待同步':'上次同步至第 '+p.sync.revision+' 版'}</small>}</div>
         <span>{p.ready?'见面':'继续创建'}</span><ChevronRight size={16}/>
       </button>
       <div className="studio-ops">
         <button onClick={()=>open(p.id,true)}>整理资料</button>
         <button onClick={()=>backup(p.id)}><Download size={14}/>备份</button>
-        {confirm===p.id?<><button className="us-red" onClick={()=>remove(p.id)}>删除此档案及全部本地资料</button>
+        {confirm===p.id?<><button className="us-red" onClick={()=>remove(p.id)}>仅删除本机档案</button>
           <button onClick={()=>setConfirm(null)}>取消</button></>:
           <button aria-label={'删除'+p.name} onClick={()=>setConfirm(p.id)}><Trash2 size={14}/></button>}
       </div>
@@ -66,8 +68,9 @@ function StudioSession({owner,session,query,home,onHome}){
   const [health,setHealth]=useState({}),[error,setError]=useState(''),[message,setMessage]=useState('')
   const [pending,setPending]=useState('')
   const [saving,setSaving]=useState(false)
-  const [backup,setBackup]=useState(null)
-  const last=useRef(null),version=useRef(0),hide=useRef(null),editor=useRef(null)
+  const [backup,setBackup]=useState(null),[cloud,setCloud]=useState(false)
+  const {signOut}=useAuth()
+  const last=useRef(null),version=useRef(0),hide=useRef(null),editor=useRef(null),commit=useRef(Promise.resolve())
   const kind=params.get('new')||params.get('persona_type')
   const remote=params.get('profile_id')
   const {l}=useLocalizedNavigate()
@@ -76,6 +79,7 @@ function StudioSession({owner,session,query,home,onHome}){
     hide.current=setTimeout(()=>setMessage(''),4000)
   }
   useEffect(()=>{
+    if(import.meta.env.VITE_STUDIO_STANDALONE==='1')return
     let active=true
     const check=()=>fetch('/__reunion/health',{cache:'no-store',signal:AbortSignal.timeout(4000)})
       .then(r=>r.json()).then(h=>{if(active)setHealth(h)}).catch(()=>{if(active)setHealth({})})
@@ -93,11 +97,12 @@ function StudioSession({owner,session,query,home,onHome}){
       if(remote){
         if(!owner||!session?.access_token){if(live)setView('login');return}
         const key='old-'+remote
-        const local=await load(entryKey(owner,key))
-        const source=local||await readRemoteProfile(remote,session)
+        const local=await readRecord(owner,key)
+        const source=local?.data||await readRemoteProfile(remote,session)
         if(!live)return
-        if(!local)await putPerson(owner,key,source)
+        const clock=local?local.clock:await putPerson(owner,key,source,{createOnly:true})
         if(!live)return
+        commit.current=Promise.resolve(clock)
         setId(key);last.current=source;setData(source);setView('collect')
       }else if(live)setView(!list.length||params.has('new')?'create':'list')
     }
@@ -109,9 +114,11 @@ function StudioSession({owner,session,query,home,onHome}){
     last.current=data
     const seq=++version.current
     setSaving(true)
-    putPerson(owner,id,data).then(()=>{
+    // Serialize this editor's writes and refuse to overwrite another tab's revision.
+    commit.current=commit.current.then(expected=>putPerson(owner,id,data,{expected}))
+    commit.current.then(()=>{
       if(seq===version.current){setError('');setSaving(false)}
-    }).catch(()=>{if(seq===version.current){setSaving(false);setError('本地保存失败。请先备份，再检查磁盘空间。')}})
+    }).catch(()=>{if(seq===version.current){setSaving(false);setError('保存失败，其他页面可能已修改档案。请先备份本页，再刷新或检查空间。')}})
   },[owner,id,data])
   useEffect(()=>{window.scrollTo(0,0);editor.current?.scrollTo(0,0)},[view,tab])
   function update(patch){setData(prev=>({...prev,...patch}))}
@@ -120,25 +127,29 @@ function StudioSession({owner,session,query,home,onHome}){
     setBusy(true)
     const key=newId()
     try{
-      await putPerson(owner,key,value)
+      const clock=await putPerson(owner,key,value,{createOnly:true})
+      commit.current=Promise.resolve(clock)
       setId(key);last.current=value;setData(value);setTab('memory');setView('collect');setError('')
     }catch{toast('无法保存档案，请检查浏览器存储空间')}
     finally{setBusy(false)}
   }
   async function open(key,edit){
-    const item=await load(entryKey(owner,key))
-    if(!item){toast('此档案已移除');return directory()}
+    const record=await readRecord(owner,key)
+    if(!record){toast('此档案已移除');return directory()}
+    const item=record.data
+    commit.current=Promise.resolve(record.clock)
     last.current=item;setId(key);setData(item);setTab('memory');setView(edit||!item.ready?'collect':'room')
   }
   async function directory(){
     if(error&&data){toast('请先备份未保存的内容');return}
+    try{await commit.current}catch{return}
     version.current++
     const list=await listPeople(owner)
     setPeople(list);setData(null);setId(null);setPending('');setSaving(false);setMessage('')
     setView(list.length?'list':'create')
   }
   async function remove(key){
-    try{await putPerson(owner,key,null);await directory()}catch{toast('移除失败，请重试')}
+    try{await putPerson(owner,key,null,{expected:people.find(p=>p.id===key)?.clock});await directory()}catch{toast('未能移除，请刷新后重试')}
   }
   function leave(to,force=false){
     if(!force&&editor.current?.querySelector('[data-unsaved="true"]')){setPending(to);setTab('memory');return}
@@ -174,6 +185,11 @@ function StudioSession({owner,session,query,home,onHome}){
           {view==='failed'&&<Link to={l('/studio')}>回到我的分身</Link>}
           {view==='login'&&<><h1>登录后继续</h1><p>这个链接指向账号中保存的档案。</p>
             <Link className="us-primary" to={l('/login')} state={{from:{pathname:l('/studio')+query}}}>登录</Link></>}
+          {(view==='create'||view==='list')&&<div className="studio-account">
+            {owner?<><button onClick={()=>setCloud(true)}><Cloud size={16}/>加密同步</button>
+              <button title={session.user.email||'当前账号'} onClick={async()=>{const {error}=await signOut();if(error)toast('退出失败，请重试')}}>退出账号</button></>:
+              <Link to={l('/login')} state={{from:{pathname:l('/studio')}}}><Cloud size={16}/>登录后可加密同步</Link>}
+          </div>}
           {view==='list'&&<Directory people={people} add={()=>setView('create')} open={open} remove={remove}
             backup={async key=>setBackup({person:await load(entryKey(owner,key))})}/>}
           {view==='create'&&<Identity initial={kind} submit={create} disabled={busy}/>}
@@ -200,13 +216,14 @@ function StudioSession({owner,session,query,home,onHome}){
           </>}
           {message&&<p className="studio-note" role="status">{message}</p>}
         </div>
+        {cloud&&owner&&<CloudDialog owner={owner} session={session} close={()=>setCloud(false)} refresh={directory}/>}
         {backup&&<ArchiveDialog {...backup} close={()=>setBackup(null)} restore={create}/>}
         {collecting?<div className="studio-finish">
           {pending&&<div className="studio-confirm">这条记忆还没保存。请先点“记下来”，或
             <button onClick={()=>leave(pending,true)}>放弃草稿并继续</button><button onClick={()=>setPending('')}>取消</button></div>}
           <div className="studio-row"><span>{data.age==='none'?'可先用文字或语音交流':'形象可随时更换'}</span>
             <button className="us-primary" disabled={saving||!!error} onClick={()=>leave('room')}><Video size={17}/>{data.ready?'进入见面':'生成分身并见面'}</button></div>
-        </div>:<div className="studio-privacy"><HardDrive size={16}/><span>{owner?'当前账号':'访客'} · 资料仅保存在此浏览器，未加密。请定期备份。</span></div>}
+        </div>:<div className="studio-privacy"><HardDrive size={16}/><span>{owner?'当前账号 · 本机未加密。修改后请手动同步。':'访客 · 资料仅在本机，未加密。登录前请先备份。'}</span></div>}
       </div>
     </div>
   </div>
@@ -216,7 +233,7 @@ export default function Studio(){
   const {user,session}=useAuth()
   const location=useLocation(),navigate=useNavigate()
   const {l}=useLocalizedNavigate()
-  const home=l('/')
+  const home=import.meta.env.VITE_STUDIO_STANDALONE==='1'?'https://www.uploadsoul.com/':l('/')
   return <StudioSession key={(user?.id||'local')+location.search} owner={user?.id} session={session}
-    query={location.search} home={home} onHome={()=>navigate(home)}/>
+    query={location.search} home={home} onHome={()=>home.startsWith('https:')?window.location.assign(home):navigate(home)}/>
 }

@@ -11,6 +11,8 @@ import { call,deviceVoice } from './audio.js'
 import { toMedia, transcribe, readBackup } from './attachments.js'
 import { readStory, download } from './storage.js'
 import VoiceLibrary,{RecordClip} from './VoiceLibrary.jsx'
+import ChatImport from './ChatImport'
+import {review,sameMemory} from './learning'
 import FramePicker from './FramePicker.jsx'
 import {newId,interview,personaTypes,normalizePersona} from './personas.js'
 import Logo from '../components/common/Logo.jsx'
@@ -33,7 +35,7 @@ function MediaPreview({asset}){
     ...(tag==='img'?{alt:asset.name}:{controls:true,preload:'metadata'})})
 }
 export function MemoryPanel({list,change,toast,health,personType,connected}){
-  const [topic,setTopic]=useState('')
+  const [topic,setTopic]=useState(''),[drafts,setDrafts]=useState(false)
   const [kind,setKind]=useState('story'),[txt,setTxt]=useState(''),[find,setFind]=useState('')
   const [id,setId]=useState(null), [origin,setOrigin]=useState('手动记录')
   const [deleting,setDeleting]=useState(null)
@@ -62,15 +64,20 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
   function add(e){
     e.preventDefault()
     if(!txt.trim())return
-    if(list.some(m=>m.text===txt.trim()&&m.id!==id)){toast('已经有这条记忆了');return}
     const was=list.find(m=>m.id===id)
     const variant=kind==='style'?{cue:was?.cue,opening:was?.opening}:{}
-    change([{...variant,id:id||newId(),text:txt.trim(),kind,createdAt:Date.now(),confirmed:true,origin,asset},...list.filter(m=>m.id!==id)])
+    const now=Date.now()
+    const value={...variant,id:id||newId(),text:txt.trim(),kind,createdAt:was?.createdAt||now,confirmed:true,
+      origin,asset,reviewedAt:now,revision:(was?.revision||0)+1}
+    if(list.some(m=>sameMemory(m,value)&&m.id!==id)){toast('已经有这条记忆了');return}
+    change([value,...list.filter(m=>m.id!==id)])
     clear();setFind('');toast('已经记下，下次见面也可以聊起')
   }
-  const shown=list.filter(m=>m.text.includes(find)||m.cue?.includes(find)).sort((a,b)=>Number(a.confirmed)-Number(b.confirmed))
+  const pending=list.filter(m=>!m.confirmed).length
+  const shown=list.filter(m=>(!drafts||!m.confirmed)&&(m.text.includes(find)||m.cue?.includes(find))).sort((a,b)=>Number(a.confirmed)-Number(b.confirmed))
   return <>
     <p className="us-hint">通话中提到的往事与近况会在本机暂存为草稿，确认后才用于下次见面。挂断时清空对话记录。</p>
+    {!connected&&<ChatImport list={list} change={change} toast={toast}/>}
     <form className="us-notes" onSubmit={add} data-unsaved={Boolean(txt.trim()||working||asset)}>
       <div className="us-segments">{Object.entries(kinds).map(([key,name])=><button key={key} type="button" aria-pressed={kind===key} onClick={()=>setKind(key)}>{name}</button>)}</div>
       {!id&&<div className="us-prompts">
@@ -97,14 +104,20 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
       </div>
       {!id&&<small>支持 TXT、Markdown 和 LoomInk 单条记忆 ZIP</small>}
     </form>
+    {!!list.length&&<div className="us-prompts us-review">
+      <button aria-pressed={!drafts} onClick={()=>setDrafts(false)}>全部 {list.length}</button>
+      <button aria-pressed={drafts} onClick={()=>setDrafts(true)}>待确认 {pending}</button>
+      <small>已确认 {list.length-pending} 条 · 含 {list.filter(m=>m.kind==='style'&&m.confirmed).length} 条说话习惯</small>
+    </div>}
     <div className="us-search"><Search size={16}/><input placeholder="查找一段记忆" value={find} onChange={e=>setFind(e.target.value)}/></div>
-    {shown.length===0&&<p className="us-empty">{list.length?'没有找到相关记忆':'还没有记忆。可以从一件小事开始。'}</p>}
+    {shown.length===0&&<p className="us-empty">{drafts&&!pending?'待确认资料已处理完':list.length?'没有找到相关记忆':'还没有记忆。可以从一件小事开始。'}</p>}
     {shown.map(m=><article key={m.id} className="us-memo">
       <small>{!m.confirmed&&<strong>待确认 · </strong>}{kinds[m.kind]} · {m.origin} · {new Date(m.createdAt).toLocaleDateString('zh-CN')}</small>
       {m.cue&&<small>当我说「{m.cue}」</small>}{m.opening&&<small>见面第一句</small>}
       <p>{m.text}</p><MediaPreview asset={m.asset}/>
       <div className="us-row">
-        {!m.confirmed&&<button onClick={()=>change(list.map(a=>a.id===m.id?{...a,confirmed:true}:a))}><Check size={14}/>确认记住</button>}
+        {!m.confirmed?<button onClick={()=>change(review(list,m.id,true))}><Check size={14}/>确认记住</button>:
+          <button onClick={()=>{change(review(list,m.id,false));toast('已移回待确认。重新开始通话后不再使用。')}}>暂停使用</button>}
         <button disabled={working} onClick={()=>{setId(m.id);setAsset(m.asset);setKind(m.kind);setTxt(m.text);setOrigin(m.origin);box.current.focus();box.current.scrollIntoView({block:'center'})}}><Pencil size={14}/>编辑</button>
         {deleting===m.id?<><button className="us-red" onClick={()=>{change(list.filter(a=>a.id!==m.id));if(m.id===id)clear();setDeleting(null)}}>确定删除</button><button onClick={()=>setDeleting(null)}>取消</button></>:<Button label="删除这条记忆" onClick={()=>setDeleting(m.id)}><Trash2 size={15}/></Button>}
       </div>
@@ -219,7 +232,7 @@ export default function Reunion({data,setData,health,back,home}){
   function toast(message){clearTimeout(hide.current);setNote(message);hide.current=setTimeout(()=>setNote(''),4400)}
   function update(patch){setData(prev=>({...prev,...patch}))}
   function suggest(idea){
-    setData(prev=>prev.memories.some(m=>m.text===idea.text)?prev:{...prev,memories:[{...idea,id:newId(),origin:'通话中提及',confirmed:false,createdAt:Date.now()},...prev.memories]})
+    setData(prev=>prev.memories.some(m=>sameMemory(m,idea))?prev:{...prev,memories:[{...idea,id:newId(),origin:'通话中提及',confirmed:false,createdAt:Date.now()},...prev.memories]})
   }
   const session=useCall({profile,memories,suggest,health,toast})
   const {connected,phase,seconds}=session
@@ -286,7 +299,7 @@ export default function Reunion({data,setData,health,back,home}){
           <button onClick={()=>setCC(!cc)}><Captions size={16}/>{cc?'关闭字幕':'显示字幕'}</button>
           {['thinking','speaking','loading'].includes(phase)&&<button onClick={session.stop}><Pause size={14}/>打断</button>}
           <button onClick={()=>toggle('memory')}><NotebookPen size={14}/>记忆{pending?' · '+pending:''}</button>
-        </div>:<div className="us-inline"><ShieldCheck size={14}/>{health.tts?'仅在当前浏览器保存':deviceVoice()?'设备本地朗读 · 文字输入':'基础文字交流 · 未连接语音服务'}</div>}
+        </div>:<div className="us-inline"><ShieldCheck size={14}/>{health.tts?'本机处理 · 手动同步':deviceVoice()?'设备本地朗读 · 文字输入':'基础文字交流 · 未连接语音服务'}</div>}
       </div>
       {!panel&&alert}
     </section>

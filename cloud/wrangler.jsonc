@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "uploadsoul-memory",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "../dist/memory-preview",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/v1/*", "/__reunion/*", "/api/*"]
+  },
+  "vars": { "SUPABASE_URL": "https://zixweqzidxgdmuygwhjt.supabase.co" },
+  "d1_databases": [{
+    "binding": "DB", "database_name": "uploadsoul-memory",
+    "database_id": "5e673d65-0267-4e74-ac23-18870fac4dd6"
+  }],
+  "r2_buckets": [{ "binding": "VAULT", "bucket_name": "uploadsoul-memory-private" }]
+}

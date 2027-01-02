@@ -183,3 +183,10 @@
  .us-footer{height:36px}
 }
 @media(prefers-reduced-motion:reduce){.us-app *{transition:none!important;animation:none!important}}
+.us-import-chat{font-size:13px;color:var(--pine);padding:10px 13px;border:1px solid var(--rule);border-radius:12px;margin:8px 0 15px}
+.us-import-chat summary{cursor:pointer;font-weight:600}
+.us-import-chat p{margin:9px 0;line-height:1.7}
+.us-import-chat label{display:block;margin-top:8px}
+.us-import-chat blockquote{border-left:3px solid var(--pine);overflow-wrap:anywhere;padding:3px 12px;margin:10px 0;color:var(--ink)}
+.us-app .us-review{margin-top:18px;align-items:center}
+.us-app .us-review small{margin:0 4px}
