@@ -1,5 +1,6 @@
 import {confirmed,greeting,intent,suggestMemory} from '../reunion/mind.js'
 import {decide,tendencies} from './decision.js'
+import {storyRecall,casualEpisode,casualReply} from './episodes.js'
 import {valueReply} from './values.js'
 import {dateOf} from './timeline.js'
 
@@ -128,15 +129,21 @@ export function agenda(profile,list,touches={},history=[],now=Date.now(),manual=
       const lead=hint?hint.replaceAll(' · ','，')+'。':''
       const phrase=excerpt(m.text)
       line=person.noQuestion?lead+'有这么一段，“'+phrase+'”。':
-        (year&&!phrase.includes(year)?year+'年，':'')+(m.narrator&&m.narrator!=='本人'?m.narrator+'说过':'你提过')+
+        (year&&!phrase.includes(year)?year+'年，':'')+(m.narrator&&m.narrator!=='本人'&&m.narrator!=='我'?m.narrator+'说过':'你提过')+
         '“'+phrase+'”。'+(person.brief?'还记得吗？':'那时候，什么让你印象最深？')
     }
+    if(m.episode&&m.topicKey&&!person.noQuestion)
+      line='上回聊到“'+m.topicKey+'”。'+(m.episode.habit?'后来，这个习惯还一直留着吗？':'今天又想起哪件小事了？')
     return [{rank,text:line,subject,sources:[m.id],method:m.kind==='recent'?'接着上次的话':'从往事聊起',emotion:'warm',locked:true,proactive:true}]
   }).sort((a,b)=>b.rank-a.rank)
 }
 export function openMeeting(profile,list,touches={},now=Date.now()){
   const safe=confirmed(list).filter(m=>!m.noPrompt&&!privateLine.test([m.text,m.topicKey,m.narrator].join(' ')))
   if(safe.some(m=>m.kind==='style'&&m.opening))return greeting(profile,safe)
+  if(!profile.initiative||profile.initiative==='normal'){
+    const name=profile.nickname?.trim()
+    return {text:(name?name+'，':'')+(name?'来啦。':'来啦，坐会儿。'),sources:[],emotion:'warm',method:'见面问候',locked:true}
+  }
   const next=agenda(profile,list,touches,[],now)[0]
   if(next&&next.method==='接着上次的话')return next
   if(next&&profile.initiative==='active')return next
@@ -158,6 +165,8 @@ export function noteFor(text,history){
     return {kind:'recent',topicKey:last.subject,text:'关于'+last.subject+'，我说“'+text+'”'}
   if(prompt.test(text)||stopTopic.test(text)||intent(text)==='pause')return null
   if(/(?:别|不要|不用|不想|不许).{0,6}(?:记|保存|存)|忘掉|删除/.test(text))return null
+  const episode=casualEpisode(text)
+  if(episode)return episode
   if(!privateLine.test(text)&&intent(text)==='tell'&&/^我(?:终于|刚刚|已经|刚才|总算|最近|刚)?(?:通过了|学会|完成了|参加了|决定|准备|打算|开始|面试|考完)/u.test(text)&&!/不记|别存|不要保存|如果|假如|开玩笑|假装|梦到|梦见|才怪|并没/.test(text))
     return {kind:'recent',text}
   return suggestMemory(text)
@@ -202,7 +211,7 @@ function linkedStory(m,method){
   const when=dateOf(m)?.slice(0,4)
   const date=when&&!m.text.includes(when)?when+'年，':''
   const phrase=excerpt(m.text)
-  const narrator=m.narrator&&m.narrator!=='本人'?m.narrator:''
+  const narrator=m.narrator==='我'?'你':m.narrator&&m.narrator!=='本人'?m.narrator:''
   const quote=narrator?narrator+'说过，“'+phrase+'”':/[我你咱您他她]|[“”「」]/.test(phrase)?'有这么一段，“'+phrase+'”':phrase
   return {text:date+quote+'。',emotion:'warm',sources:[m.id],locked:true,method}
 }
@@ -230,6 +239,8 @@ export function converse(query,profile,list,history=[],result,touches={}){
     if(prior)return {text:'上回聊到了“'+excerpt(prior.text)+'”。',sources:[prior.id],emotion:'warm',method:'接续上次话题',locked:true}
     return {text:'上次聊到哪儿，我还说不准。',sources:[],emotion:'thoughtful',method:'暂无上次话题',locked:true}
   }
+  const recollection=storyRecall(text,list,history)
+  if(recollection)return recollection
   const key=namedTopic(text,list)
   if(key&&type==='ask'&&!privateLine.test(text)&&!/谁|几岁|多少钱|生日|哪家|哪天|哪月|多少岁|哪里|住址/.test(text)){
     const named=confirmed(list).filter(m=>m.kind!=='style'&&m.topicKey===key&&!privateLine.test(m.text)&&
@@ -273,6 +284,10 @@ export function converse(query,profile,list,history=[],result,touches={}){
     }
   }
   const answer=decide(text,profile,list,history,result)
+  if(!answer.locked&&!answer.personalized&&!answer.sources.length){
+    const reflection=casualReply(text,profile,history)
+    if(reflection)return reflection
+  }
   const rule=valueReply(text,list,history)
   if(rule&&!answer.personalized&&!(characterize(profile,list).noQuestion&&/[?？]/.test(rule.text)))return rule
   if(answer.locked||answer.personalized||answer.sources.length||intent(text)!=='tell')return answer

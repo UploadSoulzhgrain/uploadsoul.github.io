@@ -31,6 +31,7 @@ export async function transcribe(file,signal){
   }
   return lines.join('\n')
 }
+import {validDetails} from '../engine/episodes.js'
 export function readBackup(data){
   const kinds=['story','style','recent']
   if(!data||!['UploadSoul family v1','UploadSoul persona v2'].includes(data.format)||!Array.isArray(data.photos)||!data.profile||
@@ -38,6 +39,7 @@ export function readBackup(data){
       typeof (m.origin??'')==='string'&&m.text.length<=3000&&typeof m.confirmed==='boolean'&&kinds.includes(m.kind)&&
       (m.cue===undefined||typeof m.cue==='string'&&m.cue.length<=400)&&
       (m.narrator===undefined||typeof m.narrator==='string'&&m.narrator.length<=24)&&
+      (m.episode===undefined||m.kind==='story'&&validDetails(m.episode))&&
       (m.situation===undefined||typeof m.situation==='string'&&m.situation.length<=20)&&
       (m.topicKey===undefined||typeof m.topicKey==='string'&&m.topicKey.length<=18)&&
       (m.noPrompt===undefined||typeof m.noPrompt==='boolean')&&

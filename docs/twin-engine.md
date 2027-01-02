@@ -4,7 +4,17 @@
 
 首轮交付面向普通电脑和手机浏览器。核心的学习与形象计算可在 CPU 上运行。试聊使用两份虚构资料，刷新重置。创建个人档案之后，工作副本保存在浏览器。
 
-## 本轮体验
+## 从一句家常话开始
+
+工作室里点「开始交流」，可以只喊一声熟悉的称呼，或聊一件刚发生的事。默认只有简短问候，没有每日打卡、讲述进度或定时追问。需要主动陪聊时，可在相处方式里自己打开。
+
+例如随口说“我小时候你总说「歇会儿再走」”，用中文双引号或「」标出原话便于识别。能识别的往事先作为待确认草稿留在当前档案，继续聊天不会弹出问卷。点「留住这句」可以核对文字、人物习惯和原话。原话与习惯归属同一条往事，暂停或删除后一起停用。可选填“以后我说哪句话时，用这句原话回答”，只在相同提示下直接引用。语音听写不一定能识别引号，可以手动改正。
+
+想连着讲几句时，进入「记忆库 → 讲一段往事」。可以接着讲上次的话题，或开始新话题。用文字或已开启的听写讲述，只收集用户自己的发言。确认前可编辑或丢弃，挂断时保留未核对的草稿。讲述中的引导问题在本机生成。云端听写和授权合成音色各自独立切换，启用后会发送音频或待朗读的文字。
+
+在「形象」勾选动态形象并从视频中选择一帧，可以使用「帮我找清晰正脸」。浏览器从当前时间起的 12 秒内最多采样 16 帧，比较人脸数量、眼睛开合、头部姿态和局部清晰度。推荐结果需要人眼确认。可手动微调时间、裁切和年龄名称。不要把自动选择当作身份验证。
+
+## 虚构示例
 
 在[试聊](https://www.uploadsoul.com/studio/?learn=1)选择「林叔 → 和林叔见面 → 开始交流」。林叔先问面试近况。可以答「通过了」，它会拟一条带有面试上下文的草稿。问「海棠书社是什么时候开的？」再问「后来呢？」「那之前呢？」可以在 1989 和 1997 年两条有来源的记录间往返。试聊与个人档案隔离，离开后体验中的改动会清空。
 
@@ -82,6 +92,24 @@ Gemma 接话与 Whisper 听写单独选择，进入见面默认关闭。接话�
 - [离线盲听工具](../tools/reunion-voice/listen.html) 可以直接用浏览器打开。选择原声和两份不同文件名的候选录音，随机隐藏来源并近似匹配音量。听完三段，分别评价相似度、自然度、语气停顿和发音，揭晓后由用户自行保留结论。工具不调用模型、不外发样本、不写入个人档案。
 - 候选为百炼 CosyVoice 和 [硅基流动 CosyVoice2](https://docs.siliconflow.cn/docs/userguide/capabilities/text-to-speech)。按同一段录音和逐字稿比较，在同一组未出现在样本里的普通话句子上盲听。家属分别评分本人相似度、自然度、停顿、字音、口音，另记首音延迟和每分钟实际成本。复刻需合法授权和通过供应商审核，默认不外发音视频，不自动开通计费。
 
+### 语音接入与预算保护
+
+Cloudflare Worker 的 `POST /v1/speech` 通过 Supabase 验证账号，按账号与已同步档案编号查找已审核的音色，再核对 D1 中对应档案是否仍存在。只有档案编号时返回可用供应商的名称。发音时前端只提交档案编号、所选供应商和不超过 120 字的待朗读文本。优先播放已核对原声，其次才调用本次选择的合成音色。服务失败回到字幕，无自动重试或跨供应商切换。
+
+1. 先核对材料与授权，按供应商要求注册音色。百炼返回 voice_id，硅基流动返回 speech: 开头的 uri。复刻注册与授权审查目前由管理员完成。网站没有自动送样或生成音色的入口。
+2. 仅在服务器配置机密。百炼需要 DASHSCOPE_API_KEY 与 DASHSCOPE_WORKSPACE，本版使用北京业务空间的 [CosyVoice HTTP 接口](https://help.aliyun.com/zh/model-studio/cosyvoice-tts-http-api)。硅基流动需要 SILICONFLOW_API_KEY，使用 [CosyVoice2 语音接口](https://docs.siliconflow.cn/docs/userguide/capabilities/text-to-speech)。两条线路都涉及所选文字在中国大陆的处理。禁止把这些值或音色表放入前端环境。
+3. VOICE_BINDINGS 为 Worker 私密 JSON 数组。每条包含 owner（账号 ID）、slot（云端档案 ID）、provider（bailian 或 siliconflow）、voice（注册音色 ID）、approved（布尔值 true）。百炼还要填注册时的 model，支持 cosyvoice-v3-plus、cosyvoice-v3-flash 及对应的 v3.5。撤回授权时移除对应映射，并在供应商处按需删除音色。
+4. VOICE_DAILY_CALLS 缺失、为零或超过 180 时关闭所有外部语音合成。开启时每用户上限 60 次，且受全站上限约束，按 UTC 日期计数。失败也可能消耗调用额度。调用次数限制不能替代供应商账户的金额上限。
+5. 同步一次档案后进入「分身设置 → 授权合成音色」，检查已开通的音色。仅在自己选择后为本次通话发送回复文本。挂断时清除选择。
+
+### 本地声音处理与 Kaggle
+
+`tools/reunion-voice/shore.py` 默认只对合成信号做测试，允许用 CPU 回退。记录的 GPU 数量来自 PyTorch 实测，不能用申请的设备名称替代。若两张卡都可用，则两种降噪强度分别在不同卡上运行。合成信号的误差改善不代表真实人声的相似度。
+
+本机安装 torch 和 numpy 后，可在一个新的私密输出目录执行 `python <脚本路径> --local <单人片段.wav> <同场景纯环境声.wav>`，输入均为 24 kHz 单声道 PCM16。处理仅针对低频与背景噪声，保留原文件，生成轻度与中度两个候选 WAV。选段要避开其他说话人。切勿把家庭资料、凭据或真实输出放入仓库或测试 Notebook。
+
+Windows 可按 [Kaggle 官方授权说明](https://github.com/Kaggle/kaggle-cli/blob/main/skills/references/auth.md) 使用本机用户目录下的 .kaggle/access_token。另一种方式是在仓库根目录运行 `python -m venv ../tmp/kaggle-cli` 后，用该环境安装 Kaggle CLI 2.2.6，再双击 tools/kaggle-login.cmd，以浏览器授权。两种方式任选一种。
+
 ## 重建与回退
 
 在仓库根目录安装项目原依赖，设置 VITE_SUPABASE_URL 与 VITE_SUPABASE_ANON_KEY，后者使用可发布的浏览器密钥。Worker 的 SUPABASE_PUBLISHABLE_KEY 通过部署环境提供。不要提交环境文件、模型、录音或备份。
@@ -92,7 +120,7 @@ node tools/encoder/pack.mjs --fetch
 node tools/prepare-home-film.mjs "<已获准公开的首页原片路径>"
 node cloud/build.mjs --site
 node cloud/build.mjs
-node --test tests/personas.test.mjs tests/reunion.test.mjs tests/learning.test.mjs tests/cloud.test.mjs tests/engine.test.mjs tests/continuity.test.mjs
+node --test tests/personas.test.mjs tests/reunion.test.mjs tests/learning.test.mjs tests/cloud.test.mjs tests/engine.test.mjs tests/continuity.test.mjs tests/episodes.test.mjs
 node tools/encoder/benchmark.mjs
 node tests/engine.e2e.cjs
 node tests/listen.e2e.cjs

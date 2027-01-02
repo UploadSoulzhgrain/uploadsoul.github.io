@@ -35,15 +35,15 @@ const engine='https://uploadsoul-memory.kingsleyzhang2011.workers.dev'
     await p.goto(web+'/studio/?learn=1')
     const statuses=await p.evaluate(async origin=>{
       const out=[]
-      for(const route of ['health','archives','express','listen']){
+      for(const route of ['health','archives','express','listen','speech']){
         const options=route==='health'||route==='archives'?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}
         const response=await fetch(origin+'/v1/'+route,options)
         out.push(response.status)
       }
       return out
     },engine)
-    console.log('status for health, unauthenticated archives, express, listen',statuses)
-    assert.deepEqual(statuses,[200,401,401,401])
+    console.log('status for health, unauthenticated archives, express, listen, speech',statuses)
+    assert.deepEqual(statuses,[200,401,401,401,401])
     if(process.env.TEST_FIXED_SAMPLE==='yes'){
       await p.locator('details.learn-cloud summary').click()
       const wait=p.waitForResponse(r=>r.url()===engine+'/v1/sample'&&r.request().method()==='POST')

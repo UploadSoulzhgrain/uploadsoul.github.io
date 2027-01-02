@@ -74,7 +74,7 @@ function recallLine(m,text){
   const line=text.trim().replace(/[，。！!\s]+$/u,'')
   const phrase=(line.length>88?line.slice(0,86)+'…':line)
   const narrator=m.narrator?.trim()
-  if(narrator&&narrator!=='本人')return narrator+'提过，“'+phrase+'”。'
+  if(narrator&&narrator!=='本人')return (narrator==='我'?'你':narrator)+'提过，“'+phrase+'”。'
   if(m.kind==='recent')return '你上回说，“'+phrase+'”。'
   // Don't change pronouns in an oral history or attribute it to the twin.
   if(!/[我你咱您他她]|[“”「」]|[！？?!]|说过/.test(phrase)&&phrase.length<=60)return phrase+'。'

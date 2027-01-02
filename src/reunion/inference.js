@@ -23,16 +23,21 @@ export function utterance(text,profile,memories,history,selected=[]){
 }
 export function inferenceApi(session,send=fetch){
   return async(route,input,signal)=>{
-    if(!session?.access_token||!['express','listen'].includes(route))throw Error('需要有效账号')
-    const audio=route==='listen'
+    if(!session?.access_token||!['express','listen','speech'].includes(route))throw Error('需要有效账号')
+    const audio=route==='listen',speech=route==='speech'
     const r=await send(base+'/v1/'+route,{
       method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':audio?'audio/wav':'application/json'},
-      body:audio?input:JSON.stringify(input),signal:AbortSignal.any([signal,AbortSignal.timeout(12000)]),
+      body:audio?input:JSON.stringify(input),signal:AbortSignal.any([signal,AbortSignal.timeout(speech?19000:12000)]),
       credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'
     })
     if(r.status===429)throw Error('今日试用次数已用完')
     if(!r.ok)throw Error('云端暂不可用')
+    if(speech&&input.text){
+      if(r.headers.get('Content-Type')!=='audio/wav')throw Error('没有可用音频')
+      return r.arrayBuffer()
+    }
     const data=await r.json()
+    if(speech&&Array.isArray(data.providers))return data.providers.filter(v=>v==='bailian'||v==='siliconflow')
     if(typeof data.text!=='string')throw Error('未能识别内容')
     return data
   }

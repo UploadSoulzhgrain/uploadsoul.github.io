@@ -1,3 +1,4 @@
+import {speech} from './speech.mjs'
 import {inference} from './inference.mjs'
 const MiB = 1024 * 1024
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/
@@ -87,6 +88,7 @@ async function handle(request, env, path) {
     return env.DB && env.VAULT && env.SUPABASE_PUBLISHABLE_KEY
       ? json({service:'uploadsoul-memory',version:1}) : fail(503)
   }
+  if(path==='/v1/speech')return speech(request,env,identify,allowance)
   if(['/v1/express','/v1/listen','/v1/sample'].includes(path)){
     return inference(request,env,path,identify,allowance)
   }

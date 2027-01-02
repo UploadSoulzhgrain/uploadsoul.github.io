@@ -3,6 +3,8 @@ import { Video, PhoneOff, Mic, MicOff, Volume2, VolumeX, Paperclip, ArrowUp, Set
   X, Check, Plus, Trash2, Pencil, Upload, Keyboard, ShieldCheck, ArrowLeft, Expand, Shrink,
   Search, AudioLines, Image as ImageIcon, ChevronDown, Download, Pause,
   MessageCircle, NotebookPen, Captions, CheckCircle2 } from 'lucide-react'
+import {casualEpisode} from '../engine/episodes.js'
+import {StoryStart,StoryReview,StoryFields} from './Story.jsx'
 import Portrait from './Portrait.jsx'
 import mid from './middle.json'
 import {inferenceApi,examplesForCloud} from './inference.js'
@@ -40,6 +42,7 @@ function MediaPreview({asset}){
     ...(tag==='img'?{alt:asset.name}:{controls:true,preload:'metadata'})})
 }
 export function MemoryPanel({list,change,toast,health,personType,connected}){
+  const [details,setDetails]=useState(null)
   const [topicKey,setTopicKey]=useState('')
   const [when,setWhen]=useState(''),[narrator,setNarrator]=useState('')
   const [topic,setTopic]=useState(''),[drafts,setDrafts]=useState(false)
@@ -49,7 +52,7 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
   const box=useRef(), task=useRef()
   const [asset,setAsset]=useState(null),[working,setWorking]=useState(false)
   useEffect(()=>()=>task.current?.abort(),[])
-  function clear(){setTopicKey('');setWhen('');setNarrator('');setTopic('');setTxt('');setId(null);setOrigin('手动记录');setAsset(null)}
+  function clear(){setDetails(null);setTopicKey('');setWhen('');setNarrator('');setTopic('');setTxt('');setId(null);setOrigin('手动记录');setAsset(null)}
   async function attach(f){
     if(!f)return
     setWorking(true)
@@ -74,7 +77,7 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
     const was=list.find(m=>m.id===id)
     const variant=kind==='style'?{cue:was?.cue,opening:was?.opening,situation:was?.situation}:{}
     const now=Date.now()
-    const value={...variant,id:id||newId(),text:txt.trim(),kind,createdAt:was?.createdAt||now,confirmed:true,
+    const value={...variant,...(details&&kind==='story'?{episode:details}:{}),id:id||newId(),text:txt.trim(),kind,createdAt:was?.createdAt||now,confirmed:true,
       origin,asset,...(kind!=='style'&&topicKey.trim()?{topicKey:topicKey.trim()}:{}),...(was?.noPrompt?{noPrompt:true}:{}),...(kind!=='style'&&when?{eventDate:when}:{}),
       ...(narrator.trim()?{narrator:narrator.trim()}:{}),...(was?.source?{source:was.source}:{}),
       reviewedAt:now,revision:(was?.revision||0)+1}
@@ -84,7 +87,7 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
   }
   const moments=React.useMemo(()=>timeline(list),[list])
   const pending=list.filter(m=>!m.confirmed).length
-  const shown=list.filter(m=>(!drafts||!m.confirmed)&&(m.text.includes(find)||m.cue?.includes(find)||m.topicKey?.includes(find))).sort((a,b)=>Number(a.confirmed)-Number(b.confirmed))
+  const shown=list.filter(m=>(!drafts||!m.confirmed)&&(m.text.includes(find)||m.cue?.includes(find)||m.topicKey?.includes(find)||m.episode?.quote.includes(find)||m.episode?.habit.includes(find))).sort((a,b)=>Number(a.confirmed)-Number(b.confirmed))
   return <>
     <p className="us-hint">往事与近况暂存为草稿，确认后才成为记忆。挂断时清空对话，只保留草稿、纠正及聊过的记忆编号和时间。</p>
     {!connected&&<ChatImport list={list} change={change} toast={toast}/>}
@@ -101,7 +104,8 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
           pattern="[12][0-9]{3}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?" onChange={e=>setWhen(e.target.value)}/></label>}
         <label>讲述者（可空）<input aria-label="讲述者" value={narrator} placeholder="本人、家人或朋友" maxLength={24} onChange={e=>setNarrator(e.target.value)}/></label>
       </div>
-      <MediaPreview asset={asset}/>
+      {details&&kind==='story'&&<StoryFields value={details} onChange={setDetails}/>}
+    <MediaPreview asset={asset}/>
       {kind!=='style'&&<label>串成同一个话题（可空）<input aria-label="话题名称" maxLength={18} value={topicKey} onChange={e=>setTopicKey(e.target.value)} placeholder="例如 老街的裁缝铺，每段往事用同一名称"/></label>}
       {asset?<button type="button" disabled={working} onClick={()=>{setAsset(null);setOrigin('手动记录')}}><X size={15}/>移除附件</button>:<label className="us-file"><Paperclip size={15}/>照片、录音或短视频<input disabled={working} type="file" accept="image/png,image/jpeg,image/webp,audio/*,video/*" onChange={e=>{attach(e.target.files[0]);e.target.value=''}}/></label>}
       {!connected&&!asset&&<RecordClip toast={toast} limit={120} disabled={working} onFile={attach}/>}
@@ -138,13 +142,14 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
       <small>{!m.confirmed&&<strong>待确认 · </strong>}{kinds[m.kind]}{m.topicKey?' · '+m.topicKey:''} · {m.origin} · {new Date(m.createdAt).toLocaleDateString('zh-CN')}</small>
       {(m.eventDate||m.narrator)&&<small>{m.eventDate&&'发生于 '+m.eventDate}　{m.narrator&&'讲述者 '+m.narrator}</small>}
       {m.cue&&<small>当我说「{m.cue}」</small>}{m.opening&&<small>见面第一句</small>}
+      {m.episode&&<small>{m.episode.stage}{m.episode.habit&&' · 习惯「'+m.episode.habit+'」'}{m.episode.quote&&' · 原话「'+m.episode.quote+'」'}{m.episode.cue&&' · 当我说「'+m.episode.cue+'」'}</small>}
       <p>{m.text}</p><MediaPreview asset={m.asset}/>
       {m.confirmed&&m.kind!=='style'&&<button className="us-clearlook" disabled={connected} onClick={()=>change(list.map(x=>x===m?{...x,noPrompt:!m.noPrompt}:x))}>{m.noPrompt?'已设为不主动提 · 恢复':'不主动提'}</button>}
       {m.confirmed&&m.kind==='style'&&m.previous&&<button onClick={()=>change(undoRevision(list,m.id))}>撤销上次纠正</button>}
       <div className="us-row">
         {!m.confirmed?<button onClick={()=>change(review(list,m.id,true))}><Check size={14}/>确认记住</button>:
           <button onClick={()=>{change(review(list,m.id,false));toast('已移回待确认。重新开始通话后不再使用。')}}>暂停使用</button>}
-        <button disabled={working} onClick={()=>{setId(m.id);setTopicKey(m.topicKey||'');setWhen(m.eventDate||'');setNarrator(m.narrator||'');setAsset(m.asset);setKind(m.kind);setTxt(m.text);setOrigin(m.origin);box.current.focus();box.current.scrollIntoView({block:'center'})}}><Pencil size={14}/>编辑</button>
+        <button disabled={working} onClick={()=>{setId(m.id);setDetails(m.episode||null);setTopicKey(m.topicKey||'');setWhen(m.eventDate||'');setNarrator(m.narrator||'');setAsset(m.asset);setKind(m.kind);setTxt(m.text);setOrigin(m.origin);box.current.focus();box.current.scrollIntoView({block:'center'})}}><Pencil size={14}/>编辑</button>
         {deleting===m.id?<><button className="us-red" onClick={()=>{change(list.filter(a=>a.id!==m.id));if(m.id===id)clear();setDeleting(null)}}>确定删除</button><button onClick={()=>setDeleting(null)}>取消</button></>:<Button label="删除这条记忆" onClick={()=>setDeleting(m.id)}><Trash2 size={15}/></Button>}
       </div>
     </article>)}
@@ -258,7 +263,7 @@ function Transcript({messages,name,remember,memories}){
   return <><p className="us-hint">挂断后清空对话。手动保存的说法会留在这个分身的记忆库，可以随时改掉或删除。</p>
     {messages.map((msg,i)=><article className="us-memo" key={i}><small>{msg.role==='assistant'?name+' · AI':'我'}{msg.interrupted?' · 已打断':''}{msg.method?' · '+msg.method:msg.sources?.length?' · 参考了已确认记忆':''}</small><p>{msg.text}</p>
       {msg.sources?.map(id=>{const m=memories.find(item=>item.id===id&&item.confirmed)
-        return m?<details key={id}><summary>记忆依据 · {m.origin}</summary>{m.eventDate&&<small>{m.eventDate}</small>}{m.narrator&&<small>　讲述者 {m.narrator}</small>}<p>{m.text}</p></details>:null})}
+        return m?<details key={id}><summary>记忆依据 · {m.origin}</summary>{m.eventDate&&<small>{m.eventDate}</small>}{m.narrator&&<small>　讲述者 {m.narrator}</small>}<p>{m.text}</p>{m.episode&&<small>{[m.episode.habit,m.episode.quote].filter(Boolean).join(' · ')}</small>}</details>:null})}
       {msg.role==='assistant'&&(editing===i?<form onSubmit={e=>{
         e.preventDefault()
         if(!habit.trim())return
@@ -272,7 +277,7 @@ function Transcript({messages,name,remember,memories}){
     </article>)}<div ref={last}/></>
 }
 
-export default function Reunion({data,setData,health,back,home,device,account,demo=false}){
+export default function Reunion({data,setData,health,back,home,device,account,slot,demo=false}){
   const [panel,setPanel]=useState(''),[note,setNote]=useState(''),[input,setInput]=useState('')
   const [cc,setCC]=useState(true),[full,setFull]=useState(false),[flat,setFlat]=useState(false)
   const hide=useRef(),inputRef=useRef(),modal=useRef()
@@ -287,11 +292,20 @@ export default function Reunion({data,setData,health,back,home,device,account,de
   }
   const [narration,setNarration]=useState(false)
   const [assist,setAssist]=useState(false),[speech,setSpeech]=useState(false)
+  const [moment,setMoment]=useState(null)
   const [voiceHints,setHints]=useState([])
+  const [voices,setVoices]=useState(null),[vendor,setVendor]=useState(''),[checking,setChecking]=useState(false)
+  const providerName={bailian:'百炼 CosyVoice',siliconflow:'硅基流动 CosyVoice2'}
   const approved=examplesForCloud(memories)
   const remote=account?.access_token?inferenceApi(account):null
   const session=useCall({profile,memories,suggest,health,toast,device,voices:data.voices,
     assist:assist&&remote,voiceHints,transcribeCloud:speech&&remote,narration,paused:!!panel,draft:!!input.trim(),touches:data.touches,
+    cloudVoice:remote&&vendor&&slot&&!demo?async(text,signal)=>remote('speech',{slot,provider:vendor,text},signal):null,
+    reviewStory:()=>setPanel('review'),
+    onStory:(entry,id=entry?.id)=>setData(prev=>{
+      const rest=prev.memories.filter(m=>m.id!==id)
+      return {...prev,memories:entry?[entry,...rest]:rest}
+    }),
     onRecall:ids=>setData(prev=>{
       const active=prev.memories.filter(m=>m.confirmed&&m.kind!=='style'&&ids.includes(m.id))
       if(!active.length)return prev
@@ -300,7 +314,20 @@ export default function Reunion({data,setData,health,back,home,device,account,de
       return {...prev,touches:pruneTouches(touches,prev.memories)}
     })})
   const {connected,phase,seconds}=session
-  useEffect(()=>{if(!connected)setHints([])},[connected])
+  const recent=session.messages.slice().reverse().find(m=>m.role==='user')
+  const possible=recent&&!session.story&&casualEpisode(recent.text)
+  const recentDraft=possible&&memories.find(m=>!m.confirmed&&m.episode&&sameMemory(m,possible))
+  function editMoment(entry){
+    session.disableMic()
+    session.stop()
+    setMoment(entry);setPanel('moment')
+  }
+  function finishMoment(value){
+    setData(prev=>({...prev,memories:[...(value?[value]:[]),...prev.memories.filter(m=>m.id!==moment.id)]}))
+    setMoment(null);setPanel('')
+    toast(value?.confirmed?'记住了，咱们接着聊。':value?'先留在草稿里。':'已丢弃这条草稿。')
+  }
+  useEffect(()=>{if(!connected){setHints([]);setVendor('')}},[connected])
   const previous=useRef(memories)
   useEffect(()=>{
     const invalid=previous.current.some(m=>m.confirmed&&!memories.includes(m))
@@ -311,8 +338,12 @@ export default function Reunion({data,setData,health,back,home,device,account,de
     }
   },[memories])
   const pending=memories.filter(m=>!m.confirmed).length
-  const names={memory:'记忆库',settings:'分身设置',scene:'见面环境',history:'本次对话',about:'本机服务'}
-  const toggle=id=>setPanel(p=>p===id?'':id)
+  const names={moment:'留下这句话',story:'今天想讲哪段往事？',review:'一起记住这件事',memory:'记忆库',settings:'分身设置',scene:'见面环境',history:'本次对话',about:'本机服务'}
+  const toggle=id=>{
+    if(session.story&&id==='memory'){toast('请先核对或结束这段讲述');return}
+    if(session.story||id==='story')session.disableMic()
+    setPanel(p=>p===id?'':id)
+  }
   useEffect(()=>()=>clearTimeout(hide.current),[])
   useEffect(()=>{setFlat(false)},[age])
   useEffect(()=>{
@@ -324,14 +355,28 @@ export default function Reunion({data,setData,health,back,home,device,account,de
   },[panel])
   useEffect(()=>{if(session.keyboard)inputRef.current?.focus()},[session.keyboard])
   const working=health.llm&&health.tts&&health.asr
-  const routeName=speech&&assist?'云端听写和接话':speech?'云端听写':assist?'云端接话':''
+  const routeName=[speech&&assist?'云端听写和接话':speech?'云端听写':assist?'云端接话':'',providerName[vendor]].filter(Boolean).join(' · ')
   const stageName=scenes.find(([key])=>key===scene)[1]
   const submit=e=>{e.preventDefault();if(input.trim()){session.send(input);setInput('')}}
-  const finish=()=>{session.end();setInput('');setFull(false);toast(pending?'已挂断，有 '+pending+' 条记忆待确认':'本次通话已结束')}
+  const finish=()=>{session.end();setInput('');setFull(false);toast('本次通话已结束')}
   const options=<div className="cut-box">
     <strong>对话方式</strong>
-    {!health.tts&&deviceVoice()&&<label className="us-learn"><input type="checkbox" checked={narration} disabled={connected} onChange={e=>setNarration(e.target.checked)}/>设备朗读 · 系统音色，非本人原声</label>}
+    {!health.tts&&deviceVoice()&&<label className="us-learn"><input type="checkbox" checked={narration} disabled={connected||!!vendor} onChange={e=>setNarration(e.target.checked)}/>设备朗读 · 系统音色，非本人原声</label>}
     {remote?<><small>自选 Cloudflare Workers AI。仅本次进入见面有效。开启后相关内容由云端处理，退出见面后关闭。切换前请先挂断。</small>
+      {!demo&&<details className="cut-box"><summary>授权合成音色</summary>
+        <small>仅使用为当前账号和这份档案单独开通的音色。开启后，本次通话中需要合成的回复文字（含往事）会发给所选服务，可能按量计费。录音和照片不会随请求发送，挂断自动关闭。</small>
+        {!slot?<small>先手动同步这份档案，再检查音色。</small>:<>
+          <button type="button" disabled={checking||connected} className="us-outline" onClick={async()=>{
+            setChecking(true);setVendor('')
+            try{setVoices(await remote('speech',{slot},new AbortController().signal))}
+            catch{setVoices(null);toast('无法查询音色，请稍后重试')}finally{setChecking(false)}
+          }}>{checking?'正在查询…':'检查已开通的音色'}</button>
+          {voices?.length===0&&<small>这份档案尚未开通音色，仍可用原声片段和字幕。</small>}
+          {voices?.length>0&&<label>本次允许发送回复并合成语音<select disabled={connected} value={vendor} onChange={e=>{setNarration(false);setVendor(e.target.value)}}>
+            <option value="">关闭</option>{voices.map(v=><option key={v} value={v}>{providerName[v]}</option>)}
+          </select></label>}
+        </>}
+      </details>}
       <label className="us-learn"><input type="checkbox" checked={assist} disabled={connected} onChange={e=>{setAssist(e.target.checked);setHints([])}}/>云端接话 · Gemma</label>
       <small>发送当前闲聊、上轮云端对话（最多一问一答）、表达偏好和本次勾选的说法。个人往事检索仍在本机处理。</small>
       {assist&&approved.length>0&&<details className="cut-box"><summary>让云端参考说话口吻（可选）</summary>
@@ -377,7 +422,8 @@ export default function Reunion({data,setData,health,back,home,device,account,de
       </div>
       <div className="us-controls">
         {demo&&!connected&&<div className="us-caption">这次见面不会写入个人档案。试着问「海棠书社是什么时候开的？」再问「后来呢？」</div>}
-        {connected&&routeName&&<small className="us-cloud-mode">{routeName}</small>}
+        {session.story&&<div className="story-live">{session.story.topicKey||session.story.episode.stage} · {session.story.text?'已记入待确认草稿':'正在听你讲'}{speech?' · 云端听写':''}{vendor?' · '+providerName[vendor]:''}</div>}
+        {connected&&!session.story&&routeName&&<small className="us-cloud-mode">{routeName}</small>}
         {connected&&cc&&session.caption&&<div className="us-caption" aria-live="polite">{phase==='thinking'?'我 · ':''}{session.caption}</div>}
         {session.keyboard&&<form className="us-chat" onSubmit={submit}><input ref={inputRef} maxLength={400} placeholder={'跟'+name+'说句话…'} value={input} onChange={e=>setInput(e.target.value)} aria-label="文字消息"/><button aria-label="发送" disabled={!input.trim()}><ArrowUp size={21}/></button></form>}
         <div className="us-dock">
@@ -394,9 +440,11 @@ export default function Reunion({data,setData,health,back,home,device,account,de
         {connected?<div className="us-inline">
           <button onClick={()=>setCC(!cc)}><Captions size={16}/>{cc?'关闭字幕':'显示字幕'}</button>
           {['thinking','speaking','loading'].includes(phase)&&<button onClick={session.stop}><Pause size={14}/>打断</button>}
-          {phase==='ready'&&!input.trim()&&<button onClick={session.startTopic}>你起个话题</button>}
-          <button onClick={()=>toggle('memory')}><NotebookPen size={14}/>记忆{pending?' · '+pending:''}</button>
-        </div>:<div className="us-inline"><ShieldCheck size={14}/>{routeName||(health.tts?'本机处理 · 手动同步':narration?'设备本地朗读 · 文字输入':'文字交流 · 可在分身设置中选择云端服务')}</div>}
+          {!session.story&&phase==='ready'&&!input.trim()&&<button onClick={session.startTopic}>你起个话题</button>}
+          {session.story?<button className="story-open" onClick={()=>{session.disableMic();session.stop();if(session.story.text)toggle('review');else session.endStory(null)}}>{session.story.text?'核对这段':'结束讲述'}</button>:
+            recentDraft&&!input.trim()&&phase==='ready'&&<button className="story-open" onClick={()=>editMoment(recentDraft)}>留住这句</button>}
+          {!session.story&&<button onClick={()=>toggle('memory')}><NotebookPen size={14}/>记忆{pending?' · '+pending:''}</button>}
+        </div>:<><div className="us-inline"><ShieldCheck size={14}/>{routeName||(health.tts?'本机处理 · 手动同步':narration?'设备本地朗读 · 文字输入':'文字交流 · 可在分身设置中选择云端服务')}</div></>}
       </div>
       {!panel&&alert}
     </section>
@@ -405,6 +453,10 @@ export default function Reunion({data,setData,health,back,home,device,account,de
     <dialog ref={modal} className="us-panel" aria-label={names[panel]} onCancel={()=>setPanel('')} onClick={e=>{if(e.target===modal.current)setPanel('')}}>
       <div className="us-inner">
         <div className="us-heading"><h2>{names[panel]}</h2><Button label="关闭" onClick={()=>setPanel('')}><X/></Button></div>
+        {panel==='moment'&&moment&&<StoryReview demo={demo} entry={moment} end={finishMoment}/>}
+        {panel==='memory'&&<div className="us-row"><button className="us-outline" disabled={!!input.trim()} onClick={()=>toggle('story')}>讲一段往事</button><small>可选，想起什么再说</small></div>}
+        {panel==='story'&&<StoryStart demo={demo} list={memories} voice={Boolean(health.asr||speech)} begin={(entry,previous)=>{setPanel('');session.beginStory(entry,previous)}}/>}
+        {panel==='review'&&session.story&&<StoryReview demo={demo} entry={session.story} end={value=>{setPanel('');session.endStory(value)}}/>}
         {panel==='memory'&&<MemoryPanel personType={data.type} connected={connected} health={health} list={memories} change={list=>update({memories:list})} toast={toast}/>}
         {panel==='settings'&&<>{options}<Settings demo={demo} data={data} connected={connected} health={health} toast={toast} update={update}/></>}
         {panel==='scene'&&<><p className="us-hint">换个地方坐坐。形象与记忆都会保留。</p>{scenes.map(([k,t])=><button key={k} className="us-location" aria-pressed={k===scene} onClick={()=>{update({scene:k});setPanel('')}}><img src={import.meta.env.BASE_URL+'reunion/'+k+'.png'} alt=""/><span>{t}{k===scene&&<Check size={18}/>}</span></button>)}</>}

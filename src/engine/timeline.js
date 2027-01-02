@@ -16,7 +16,7 @@ export function datedReply(text,list){
   const year=text.match(/(?:^|[^\d])([12]\d{3})年/u)?.[1]
   const aboutYear=/哪一年|哪年|什么时候|几几年/u.test(text)
   const events=timeline(list)
-  const quoted=e=>(list.find(m=>m.id===e.id)?.narrator||'你')
+  const quoted=e=>{const name=list.find(m=>m.id===e.id)?.narrator;return !name||name==='我'?'你':name}
   if(year){
     const valid=events.filter(e=>e.when.slice(0,4)===year)
     if(!valid.length)return {sources:[],text:'那一年的事，我说不准。',emotion:'thoughtful',method:'没有对应年份',locked:true}

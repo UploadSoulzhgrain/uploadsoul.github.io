@@ -1,19 +1,21 @@
 import {useEffect,useRef,useState} from 'react'
 import {call,listen,play,deviceVoice,playLocalVoice} from './audio.js'
 import {chooseClip} from '../engine/values.js'
+import {addTurn,storyPrompt} from '../engine/episodes.js'
 import {utterance} from './inference.js'
 import {converse,agenda,mayVolunteer,noteFor,openMeeting} from '../engine/continuity.js'
 import {contextFor,suggestMemory,preferLocalReply} from './mind.js'
 
-export function useCall({profile,memories,suggest,health,toast,device,voices,assist,voiceHints,transcribeCloud,narration,touches,onRecall,paused,draft}){
+export function useCall({profile,memories,suggest,health,toast,device,voices,assist,voiceHints,transcribeCloud,narration,touches,onRecall,paused,draft,onStory,reviewStory,cloudVoice}){
   const [connected,setConnected]=useState(false), [mic,setMic]=useState(false)
   const [phase,setPhase]=useState('idle'),[messages,setMessages]=useState([])
   const [muted,setMuted]=useState(false),[level,setLevel]=useState(0)
   const [round,setRound]=useState(0)
+  const [story,setStory]=useState(null)
   const [emotion,setEmotion]=useState('warm'),[seconds,setSeconds]=useState(0)
   const [caption,setCaption]=useState(''),[keyboard,setKeyboard]=useState(false)
   const engine=useRef({turn:null,ctx:null,muted:false,open:false,token:0,phase:'idle',history:[]}).current
-  Object.assign(engine,{profile,memories,suggest,health,toast,device,voices,assist,voiceHints,transcribeCloud,narration,touches,onRecall,paused,draft})
+  Object.assign(engine,{profile,memories,suggest,health,toast,device,voices,assist,voiceHints,transcribeCloud,narration,touches,onRecall,paused,draft,onStory,reviewStory,cloudVoice})
   useEffect(()=>{
     if(!health.llm||engine.open)return
     const preload=new AbortController()
@@ -29,7 +31,7 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
     if(!connected||phase!=='ready'||paused||draft||muted||profile.initiative!=='active')return
     const timer=setTimeout(()=>{
       const {profile,memories:list,history,phase,draft,paused:panel,muted,spoken}=engine
-      if(!engine.open||!mayVolunteer({profile,list,history,phase,draft,panel,hidden:document.hidden,muted,spoken}))return
+      if(!engine.open||engine.story||!mayVolunteer({profile,list,history,phase,draft,panel,hidden:document.hidden,muted,spoken}))return
       const next=agenda(profile,list,engine.touches,history)[0]
       if(next){engine.spoken=true;speak(next,prepare())}
     },18000)
@@ -73,7 +75,15 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
         answer={...answer,method:answer.method?answer.method+' · 原声回放':'本人原声回放'}
         setCaption('原声 · '+text)
       }catch{if(!signal.aborted)engine.toast('这段录音无法播放，已显示字幕')}
-    }else if(engine.health.tts && engine.ctx){
+    }else if(engine.cloudVoice&&engine.ctx&&!engine.muted){
+      try{
+        const raw=await engine.cloudVoice(text,signal)
+        if(!signal.aborted){
+          buffer=await engine.ctx.decodeAudioData(raw)
+          if(!signal.aborted)setCaption('合成音色 · '+text)
+        }
+      }catch(e){if(!signal.aborted)engine.toast((e?.message==='今日试用次数已用完'?e.message:'合成音色暂不可用')+'，请看字幕')}
+    }else if(!engine.cloudVoice&&engine.health.tts && engine.ctx){
       try{
         const raw=await call('tts',{text,speaker:engine.profile.speaker,rate:engine.profile.rate,emotion},signal)
         if(!signal.aborted)buffer=await engine.ctx.decodeAudioData(raw)
@@ -85,7 +95,7 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
     if(!buffer){
       setKeyboard(true)
       const voice=deviceVoice()
-      if(!clip&&engine.narration&&voice&&!engine.muted){
+      if(!clip&&!engine.cloudVoice&&engine.narration&&voice&&!engine.muted){
         state('speaking')
         engine.systemVoice=true
         await playLocalVoice(voice,text,engine.profile.rate,signal)
@@ -118,6 +128,23 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
     const {profile,memories,history}=engine
     record({role:'user',text})
     engine.spoken=false
+    if(engine.story){
+      const result=addTurn(engine.story,text)
+      if(result.entry){
+        engine.story=result.entry
+        setStory(result.entry)
+        engine.onStory(result.entry)
+      }
+      if(result.done){
+        disableMic()
+        if(engine.story.text)engine.reviewStory()
+        else{engine.story=null;setStory(null)}
+        if(result.full)engine.toast(result.reply)
+        return
+      }
+      await speak({text:result.reply,emotion:'warm',method:'听你讲述',sources:[],locked:true},signal)
+      return
+    }
     const idea=noteFor(text,history)
     if(idea)engine.suggest(idea)
     state('thinking');setCaption(text);setEmotion('thoughtful')
@@ -196,7 +223,23 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
     const opening=engine.voices?.find(v=>v.playOnOpening===true&&v.verifiedLine)
     speak(opening?{opening:true,text:opening.verifiedLine,emotion:'warm',sources:[]}:openMeeting(engine.profile,engine.memories,engine.touches),prepare())
   }
+  function beginStory(item,previous){
+    if(!engine.open)init()
+    engine.story=item;setStory(item);engine.spoken=true
+    if(!engine.mic&&!engine.stopMic&&(engine.health.asr||engine.transcribeCloud))enableMic()
+    else setKeyboard(true)
+    speak({text:storyPrompt(item,previous),method:'听你讲述',emotion:'warm',sources:[],locked:true},prepare())
+  }
+  function endStory(item){
+    const id=engine.story?.id
+    if(!id)return
+    engine.story=null;setStory(null);engine.spoken=true
+    engine.onStory(item,id)
+    const text=item?.confirmed?'好，这一段记下了。':item?.text?'先留着，等你核对。':'好，咱们随便聊聊。'
+    speak({text,method:'结束讲述',emotion:'warm',sources:[],locked:true},prepare())
+  }
   function end(){
+    engine.story=null;setStory(null)
     engine.open=false;disableMic();stop();clearInterval(engine.timer)
     engine.ctx?.close().catch(()=>{});engine.ctx=null
     setCaption('');setKeyboard(false);setConnected(false);setEmotion('warm')
@@ -206,7 +249,7 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
     window.addEventListener('pagehide',end)
     return ()=>{window.removeEventListener('pagehide',end);end()}
   },[])
-  return {connected,phase,messages,emotion,seconds,level,round,caption,mic,keyboard,muted,
+  return {connected,story,beginStory,endStory,disableMic,phase,messages,emotion,seconds,level,round,caption,mic,keyboard,muted,
     toggleKeyboard:()=>setKeyboard(x=>!x),toggleMute:()=>{engine.muted=!engine.muted;if(engine.muted&&engine.systemVoice)stop();setMuted(engine.muted)},
     toggleMic:()=>mic?disableMic():enableMic(),stop:()=>{engine.spoken=true;stop()},send,begin,end,
     startTopic:()=>{if(engine.phase==='ready'){engine.spoken=true;speak(converse('你起个话题',engine.profile,engine.memories,engine.history,null,engine.touches),prepare())}}}

@@ -167,7 +167,7 @@ function StudioSession({owner,session,query,home,onHome}){
   const info=data?describe(data):null
   const selected=data?.photos.find(p=>p.id===data.age)
   const warning=error&&<div role="alert" className="studio-error">{error}{data&&<button onClick={()=>archive(data)}>导出备份</button>}</div>
-  if(view==='room'&&data)return <>{warning}<Reunion key={id} account={session} device={device} data={data} setData={setData} health={health} home={home} back={directory}/></>
+  if(view==='room'&&data)return <>{warning}<Reunion key={id} slot={people.find(p=>p.id===id)?.sync?.slot} account={session} device={device} data={data} setData={setData} health={health} home={home} back={directory}/></>
   const collecting=view==='collect'
   return <div className="us-app studio">
     <div className="studio-top">
