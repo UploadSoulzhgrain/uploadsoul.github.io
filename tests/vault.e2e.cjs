@@ -21,7 +21,7 @@ let blob,head
           access_token:randomUUID(),refresh_token:randomUUID(),expires_in:3600,token_type:'bearer',user}})
         return route.fulfill({json:user})
       }
-      if(url.origin!==base)return route.abort()
+      if(url.origin!==base&&url.origin!=='https://uploadsoul-memory.kingsleyzhang2011.workers.dev')return route.abort()
       if(!url.pathname.startsWith('/v1/archives'))return route.continue()
       assert.match(req.headers().authorization||'',/^Bearer /)
       if(req.method()==='PUT'){
@@ -37,7 +37,7 @@ let blob,head
     })
     const click=name=>page.getByRole('button',{name,exact:true}).first().click()
     const fill=(name,text)=>page.getByLabel(name,{exact:true}).fill(text)
-    await page.goto(base+'/studio',{waitUntil:'domcontentloaded'})
+    await page.goto(base+'/studio/',{waitUntil:'domcontentloaded'})
     await page.getByText('登录后可加密同步').click()
     await page.getByRole('button',{name:'使用 Google 账号登录'}).waitFor()
     await fill('邮箱地址','sample@example.invalid')

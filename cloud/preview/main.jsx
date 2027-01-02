@@ -30,12 +30,13 @@ export function Home(){
 }
 export function Account({register=false}){
   const {session}=useAuth()
-  if(session)return <Navigate to="/studio" replace/>
+  if(session)return <Navigate to="/studio/" replace/>
   return register?<RegisterPage/>:<LoginPage standalone/>
 }
 createRoot(document.getElementById('root')).render(<BrowserRouter><AuthProvider><Routes>
   <Route path="/" element={<Home/>}/>
   <Route path="/login" element={<Account/>}/>
+  <Route path="/studio/login" element={<Account/>}/>
   <Route path="/register" element={<Account register/>}/>
   <Route path="/dashboard" element={<Navigate to="/studio" replace/>}/>
   <Route path="*" element={<Studio/>}/>

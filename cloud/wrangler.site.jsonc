@@ -1,0 +1,15 @@
+{
+  "name":"uploadsoul-studio",
+  "compatibility_date":"2026-06-01",
+  "workers_dev":false,
+  "preview_urls":false,
+  "observability":{"enabled":false},
+  "assets":{
+    "directory":"../dist/memory-site",
+    "not_found_handling":"single-page-application"
+  },
+  "routes":[
+    {"pattern":"https://www.uploadsoul.com/studio","zone_name":"uploadsoul.com"},
+    {"pattern":"https://www.uploadsoul.com/studio/*","zone_name":"uploadsoul.com"}
+  ]
+}

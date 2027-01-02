@@ -55,7 +55,7 @@ export async function listen(ctx, callbacks){
   let input,work,silent
   try{
     input=ctx.createMediaStreamSource(stream)
-    await ctx.audioWorklet.addModule('/reunion/pcm.js')
+    await ctx.audioWorklet.addModule(import.meta.env.BASE_URL+'reunion/pcm.js')
     work=new AudioWorkletNode(ctx,'reunion-pcm')
     silent=ctx.createGain()
     silent.gain.value=0

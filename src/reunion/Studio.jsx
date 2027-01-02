@@ -74,6 +74,7 @@ function StudioSession({owner,session,query,home,onHome}){
   const kind=params.get('new')||params.get('persona_type')
   const remote=params.get('profile_id')
   const {l}=useLocalizedNavigate()
+  const login=import.meta.env.BASE_URL==='/studio/'?'/studio/login':l('/login')
   function toast(text){
     setMessage(text);clearTimeout(hide.current)
     hide.current=setTimeout(()=>setMessage(''),4000)
@@ -168,10 +169,10 @@ function StudioSession({owner,session,query,home,onHome}){
       <button onClick={()=>leave('home')} aria-label="返回首页"><Logo size="sm"/></button>
       {(collecting||(view==='create'&&people.length>0))?
         <button onClick={()=>leave('list')} disabled={saving||busy}><ArrowLeft size={16}/>我的分身</button>:
-        <Link to={home}><ArrowLeft size={16}/>返回首页</Link>}
+        <Link reloadDocument={import.meta.env.BASE_URL==='/studio/'} to={home}><ArrowLeft size={16}/>返回首页</Link>}
     </div>
     <div className="studio-grid">
-      <aside style={{backgroundImage:"url('/reunion/"+(data?.scene||'study')+".png')"}}>
+      <aside style={{backgroundImage:"url('"+import.meta.env.BASE_URL+"reunion/"+(data?.scene||'study')+".png')"}}>
         <div className="studio-scene">{selected&&<img alt="" src={selected.showOriginal?selected.original:selected.src}/>}</div>
         <div className="studio-heading">
           {collecting?<><h2>{info.name}</h2><p>{info.confirmed} 条记忆　{info.photos} 张照片　{info.voices} 段原声</p></>:
@@ -184,11 +185,11 @@ function StudioSession({owner,session,query,home,onHome}){
           {view==='loading'&&<p role="status">正在打开档案…</p>}
           {view==='failed'&&<Link to={l('/studio')}>回到我的分身</Link>}
           {view==='login'&&<><h1>登录后继续</h1><p>这个链接指向账号中保存的档案。</p>
-            <Link className="us-primary" to={l('/login')} state={{from:{pathname:l('/studio')+query}}}>登录</Link></>}
+            <Link className="us-primary" to={login} state={{from:{pathname:l('/studio/')+query}}}>登录</Link></>}
           {(view==='create'||view==='list')&&<div className="studio-account">
             {owner?<><button onClick={()=>setCloud(true)}><Cloud size={16}/>加密同步</button>
               <button title={session.user.email||'当前账号'} onClick={async()=>{const {error}=await signOut();if(error)toast('退出失败，请重试')}}>退出账号</button></>:
-              <Link to={l('/login')} state={{from:{pathname:l('/studio')}}}><Cloud size={16}/>登录后可加密同步</Link>}
+              <Link to={login} state={{from:{pathname:l('/studio/')}}}><Cloud size={16}/>登录后可加密同步</Link>}
           </div>}
           {view==='list'&&<Directory people={people} add={()=>setView('create')} open={open} remove={remove}
             backup={async key=>setBackup({person:await load(entryKey(owner,key))})}/>}
@@ -235,5 +236,5 @@ export default function Studio(){
   const {l}=useLocalizedNavigate()
   const home=l('/')
   return <StudioSession key={(user?.id||'local')+location.search} owner={user?.id} session={session}
-    query={location.search} home={home} onHome={()=>navigate(home)}/>
+    query={location.search} home={home} onHome={()=>import.meta.env.BASE_URL==='/studio/'?window.location.assign(home):navigate(home)}/>
 }

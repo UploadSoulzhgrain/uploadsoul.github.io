@@ -30,7 +30,7 @@ const LoginPage = ({ standalone = false }) => {
   const [message, setMessage] = useState(null);
 
   const { state } = useLocation();
-  const destination = state?.from?.pathname || (standalone ? '/studio' : '/dashboard');
+  const destination = state?.from?.pathname || (standalone ? '/studio/' : '/dashboard');
   const studio = standalone || /^\/(?:[a-zA-Z-]+\/)?studio(?:\?|$)/.test(destination);
 
   // Country Options
@@ -143,7 +143,7 @@ const LoginPage = ({ standalone = false }) => {
         email,
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: window.location.origin + (standalone ? '/login' : destination)
+          emailRedirectTo: standalone ? 'https://uploadsoul.com/studio/' : window.location.origin + destination
         }
       });
       if (error) throw error;
@@ -172,7 +172,7 @@ const LoginPage = ({ standalone = false }) => {
   return (
     <div className="min-h-screen bg-tech-gradient flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link to="/" className="inline-block mb-6">
+        <Link reloadDocument={standalone} to="/" className="inline-block mb-6">
           <Logo size="lg" />
         </Link>
         <h2 className="text-3xl font-extrabold text-white mb-2">
@@ -409,7 +409,8 @@ const LoginPage = ({ standalone = false }) => {
 
             <div className="mt-6 grid grid-cols-1 gap-3">
               <Link
-                to="/register"
+                reloadDocument={standalone}
+                to={standalone ? 'https://www.uploadsoul.com/register' : '/register'}
                 className="w-full flex justify-center py-3 px-4 border border-gray-700 rounded-xl shadow-sm bg-gray-800 text-sm font-medium text-gray-300 hover:bg-gray-700 transition-colors"
               >
                 注册新账号

@@ -18,8 +18,8 @@ import {newId,interview,personaTypes,normalizePersona} from './personas.js'
 import Logo from '../components/common/Logo.jsx'
 import './reunion.css'
 
-const older={id:'older',name:'晚年',src:'/reunion/portrait.png'}
-const middle={id:'middle',name:'中年',src:'/reunion/middle.png',points:mid}
+const older={id:'older',name:'晚年',src:import.meta.env.BASE_URL+'reunion/portrait.png'}
+const middle={id:'middle',name:'中年',src:import.meta.env.BASE_URL+'reunion/middle.png',points:mid}
 const scenes=[['study','窗边书房'],['coast','海边落日']]
 const kinds={story:'往事',recent:'近况',style:'说话习惯'}
 const labels={ready:'正在倾听',hearing:'听你说话',recognizing:'正在听写',thinking:'想一想…',loading:'准备说话',speaking:'正在说话'}
@@ -265,7 +265,7 @@ export default function Reunion({data,setData,health,back,home}){
       <div className="us-meta"><button onClick={()=>toggle('about')}><i className={working?'online':''}/>{working?'本机运行':'服务状态'}<ChevronDown size={14}/></button></div>
     </header>
     <section className="us-stage">
-      <img className="us-back" key={scene} alt="" src={'/reunion/'+scene+'.png'}/>
+      <img className="us-back" key={scene} alt="" src={import.meta.env.BASE_URL+'reunion/'+scene+'.png'}/>
       {picked?.static?<img className="us-frame" src={picked.original||picked.src} alt={name}/>:
        picked?<Portrait image={picked} track={picked.track} motion={profile.motion} speaking={phase==='speaking'} level={session.level} emotion={session.emotion} listening={phase==='hearing'} onUnavailable={()=>setFlat(true)}/>:
         <button type="button" className="us-monogram" onClick={()=>toggle('settings')}>
@@ -310,7 +310,7 @@ export default function Reunion({data,setData,health,back,home}){
         <div className="us-heading"><h2>{names[panel]}</h2><Button label="关闭" onClick={()=>setPanel('')}><X/></Button></div>
         {panel==='memory'&&<MemoryPanel personType={data.type} connected={connected} health={health} list={memories} change={list=>update({memories:list})} toast={toast}/>}
         {panel==='settings'&&<Settings data={data} connected={connected} health={health} toast={toast} update={update}/>}
-        {panel==='scene'&&<><p className="us-hint">换个地方坐坐。形象与记忆都会保留。</p>{scenes.map(([k,t])=><button key={k} className="us-location" aria-pressed={k===scene} onClick={()=>{update({scene:k});setPanel('')}}><img src={'/reunion/'+k+'.png'} alt=""/><span>{t}{k===scene&&<Check size={18}/>}</span></button>)}</>}
+        {panel==='scene'&&<><p className="us-hint">换个地方坐坐。形象与记忆都会保留。</p>{scenes.map(([k,t])=><button key={k} className="us-location" aria-pressed={k===scene} onClick={()=>{update({scene:k});setPanel('')}}><img src={import.meta.env.BASE_URL+'reunion/'+k+'.png'} alt=""/><span>{t}{k===scene&&<Check size={18}/>}</span></button>)}</>}
         {panel==='history'&&<Transcript memories={memories} messages={session.messages} name={name} remember={replacement=>{
           update({memories:personalize(memories,{...replacement,id:newId()})})
           toast('已记入说话习惯，可在记忆库修改')

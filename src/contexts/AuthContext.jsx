@@ -42,10 +42,9 @@ export const AuthProvider = ({ children }) => {
         signInWithGoogle: ({studio = false} = {}) => supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {
-                redirectTo: window.location.origin + (
-                    import.meta.env.VITE_STUDIO_STANDALONE === '1' ? '/login' :
-                    studio ? '/studio' : ''
-                )
+                redirectTo: import.meta.env.VITE_STUDIO_STANDALONE === '1'
+                    ? 'https://uploadsoul.com/studio/'
+                    : window.location.origin + (studio ? '/studio' : '')
             }
         }),
         signOut: () => supabase.auth.signOut(),

@@ -1,10 +1,10 @@
 # UploadSoul 多用户记忆服务 v0.5
 
-[首页演示](https://uploadsoul-memory.kingsleyzhang2011.workers.dev/) · [分身工作室预览](https://uploadsoul-memory.kingsleyzhang2011.workers.dev/studio) · [登录](https://uploadsoul-memory.kingsleyzhang2011.workers.dev/login) · [本机服务与备份](reunion-local.md)
+[网站工作室](https://www.uploadsoul.com/studio/) · [首页演示](https://uploadsoul-memory.kingsleyzhang2011.workers.dev/) · [分身工作室预览](https://uploadsoul-memory.kingsleyzhang2011.workers.dev/studio) · [网站登录](https://www.uploadsoul.com/studio/login) · [本机服务与备份](reunion-local.md)
 
 预览环境与正式站使用同一 Supabase 项目的登录身份。浏览器按域名隔离本地数据。预览站、本机开发站和正式站的访客档案彼此独立。需要移动访客资料时，先在原浏览器导出加密备份，再用目标账号登录，从备份新建。
 
-站点统一复用 src/pages/LoginPage.jsx 和 RegisterPage.jsx。预览站的 Google 登录和邮件登录链接使用当前域名下的 /login 接收回调，已登录时进入 /studio。Supabase 的 Authentication → URL Configuration → Redirect URLs 需要包含精确地址 `https://uploadsoul-memory.kingsleyzhang2011.workers.dev/login`。不要替换正式站的 Site URL 或加入整个 workers.dev 通配符。没有获准的回调会跳回正式站，两个域名之间不会复制登录凭据。
+站点统一复用 src/pages/LoginPage.jsx 和 RegisterPage.jsx。网站工作室与 www.uploadsoul.com 的原页面共用 Supabase 登录状态。Google 登录和邮件登录链接使用已获原 Supabase 项目允许的 https://uploadsoul.com/studio/ 接收回调，再经原网站的 308 跳转进入 www 同路径。无需为 workers.dev 增加通配符或修改 Site URL。若在预览域名开始 Google 登录，完成后会进入正式网站的工作室。请从网站工作室直接开始测试，访客资料和本机档案不会在两个域名间自动转移。
 
 ## 从资料到分身
 
@@ -46,16 +46,19 @@
 ~~~powershell
 node --test tests/reunion.test.mjs tests/personas.test.mjs tests/learning.test.mjs tests/cloud.test.mjs
 node tools/prepare-home-film.mjs
+node cloud/build.mjs --site
+wrangler deploy --keep-vars --config cloud/wrangler.site.jsonc
 node cloud/build.mjs
 wrangler d1 migrations apply uploadsoul-memory --remote --config cloud/wrangler.jsonc
 wrangler deploy --keep-vars --config cloud/wrangler.jsonc
 node tests/vault.e2e.cjs
 node tests/google-login.e2e.cjs
+node tests/google-handoff.e2e.cjs
 node tests/film.e2e.cjs
 ~~~
 
-独立预览构建仅打包首页、工作室和指定演示资源。不要把本机开发目录或整个 public 目录作为 Worker 的资源目录。旧站的正式发布流程独立，当前分支不切换主域名。
+独立预览构建仅打包首页、工作室和指定演示资源。不要把本机开发目录或整个 public 目录作为 Worker 的资源目录。网站工作室由 uploadsoul-studio 单独发布，仅覆盖 www.uploadsoul.com 的 /studio 和 /studio/* 路径，原首页与原登录路由仍由 uploadsoul-main 提供。若要回退，可在 Cloudflare 将 uploadsoul-studio 回滚至先前部署，或移除该服务的两个路径绑定，恢复原站的通配路由。
 
 首页使用经授权公开的静音演示片，与私人档案分开。准备命令使用 FFmpeg 和 ffprobe，默认从仓库上级目录读取原版 MOV，也可以将原片路径作为参数。仅去除上下黑边，输出 540 × 864 和 900 × 1440 的 H.264 MP4、首帧 WebP 到 dist/home-film。清空 dist 或重新执行整站默认构建后，请在工作室预览构建前再运行准备命令。Cloudflare 以静态文件方式托管这些网页版本。视频和原片不加入 Git，未改写原片或删除 Cloudinary 原有文件。只发布代码的整站构建会引用已托管的网页版本。
 
-tests/cloud.test.mjs 默认使用内存 SQLite 和对象存储替身。提供 UPLOADSOUL_BINDING_CONFIG 时可用 Wrangler 远程绑定复测指定的测试库和桶。身份在 Node 进程内模拟，真实 Supabase 令牌不进入测试。tests/vault.e2e.cjs 通过 Playwright 测试已发布的页面，模拟登录和档案网络响应。真实账号验收需在预览站完成一次正常登录、加密上传和另一浏览器的恢复。不要将密码、令牌或用户档案写入日志。
+tests/cloud.test.mjs 默认使用内存 SQLite 和对象存储替身。提供 UPLOADSOUL_BINDING_CONFIG 时可用 Wrangler 远程绑定复测指定的测试库和桶。身份在 Node 进程内模拟，真实 Supabase 令牌不进入测试。tests/vault.e2e.cjs 通过 Playwright 测试已发布的页面，模拟登录和档案网络响应。tests/google-handoff.e2e.cjs 从正式站发起真实跳转，在选择 Google 账号前停止。tests/google-login.e2e.cjs 以模拟会话验证正式站回调。真实账号验收需在网站工作室完成一次正常登录、加密上传和另一浏览器的恢复。不要将密码、令牌或用户档案写入日志。

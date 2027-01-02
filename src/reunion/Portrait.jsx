@@ -156,7 +156,7 @@ export default function Portrait({image, ...props}){
   params.current=props
   const [ready,setReady]=useState(false)
   const framed=image?.showOriginal&&image?.original
-  const src=framed || image?.src || '/reunion/portrait.png'
+  const src=framed || image?.src || import.meta.env.BASE_URL+'reunion/portrait.png'
   useEffect(()=>{
     const photo=new Image()
     setReady(false)
