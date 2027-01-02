@@ -39,9 +39,10 @@ let blob,head
     const fill=(name,text)=>page.getByLabel(name,{exact:true}).fill(text)
     await page.goto(base+'/studio',{waitUntil:'domcontentloaded'})
     await page.getByText('登录后可加密同步').click()
-    await fill('邮箱','sample@example.invalid')
-    await fill('账号密码',randomUUID())
-    await click('登录并继续')
+    await page.getByRole('button',{name:'使用 Google 账号登录'}).waitFor()
+    await fill('邮箱地址','sample@example.invalid')
+    await fill('密码',randomUUID())
+    await click('立即登录')
     await page.getByText('加密同步',{exact:true}).waitFor()
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth))
     return {page,click,fill}

@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import Logo from '../components/common/Logo';
 
-const LoginPage = () => {
+const LoginPage = ({ standalone = false }) => {
   const { t } = useTranslation();
   const { signIn, signInWithGoogle, signInWithOtp, verifyOtp } = useAuth();
   const navigate = useNavigate();
@@ -21,10 +21,17 @@ const LoginPage = () => {
   const [countdown, setCountdown] = useState(0);
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(() => {
+    const query = new URLSearchParams(window.location.search);
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    return query.has('error') || fragment.has('error')
+      ? '登录未完成，请重试或选择其他登录方式。' : null;
+  });
   const [message, setMessage] = useState(null);
 
   const { state } = useLocation();
+  const destination = state?.from?.pathname || (standalone ? '/studio' : '/dashboard');
+  const studio = standalone || /^\/(?:[a-zA-Z-]+\/)?studio(?:\?|$)/.test(destination);
 
   // Country Options
   const countryOptions = [
@@ -96,7 +103,7 @@ const LoginPage = () => {
         if (error) throw error;
 
         if (data.session) {
-          navigate(state?.from?.pathname || '/dashboard');
+          navigate(destination, { replace: true });
         }
       } catch (err) {
         console.error('Verify Error:', err);
@@ -111,7 +118,7 @@ const LoginPage = () => {
     try {
       const { error } = await signIn({ email, password });
       if (error) throw error;
-      navigate(state?.from?.pathname || '/dashboard');
+      navigate(destination, { replace: true });
     } catch (error) {
       console.error('Login error:', error);
       const isInvalidCredentials = /invalid login credentials/i.test(error.message || '');
@@ -136,7 +143,7 @@ const LoginPage = () => {
         email,
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: `${window.location.origin}${state?.from?.pathname || '/dashboard'}`
+          emailRedirectTo: window.location.origin + (standalone ? '/login' : destination)
         }
       });
       if (error) throw error;
@@ -153,7 +160,7 @@ const LoginPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const { error } = await signInWithGoogle();
+      const { error } = await signInWithGoogle({ studio });
       if (error) throw error;
     } catch (error) {
       console.error('Google login error:', error);
@@ -361,7 +368,7 @@ const LoginPage = () => {
 
             <div className="flex items-center justify-between">
               <div className="text-sm">
-                <Link to="/forgot-password" className="font-medium text-amber-500 hover:text-amber-400">
+                <Link to={standalone ? 'https://www.uploadsoul.com/forgot-password' : '/forgot-password'} className="font-medium text-amber-500 hover:text-amber-400">
                   {t('auth.forgotPassword', '忘记密码?')}
                 </Link>
               </div>

@@ -4,6 +4,8 @@
 
 预览环境与正式站使用同一 Supabase 项目的登录身份。浏览器按域名隔离本地数据。预览站、本机开发站和正式站的访客档案彼此独立。需要移动访客资料时，先在原浏览器导出加密备份，再用目标账号登录，从备份新建。
 
+站点统一复用 src/pages/LoginPage.jsx 和 RegisterPage.jsx。预览站的 Google 登录和邮件登录链接使用当前域名下的 /login 接收回调，已登录时进入 /studio。Supabase 的 Authentication → URL Configuration → Redirect URLs 需要包含精确地址 `https://uploadsoul-memory.kingsleyzhang2011.workers.dev/login`。不要替换正式站的 Site URL 或加入整个 workers.dev 通配符。没有获准的回调会跳回正式站，两个域名之间不会复制登录凭据。
+
 ## 从资料到分身
 
 1. 登录后创建档案。一个账号可以建立多个分身，各自保存形象、原声参考、称呼、习惯和记忆。暂时没有账号也能访客试用。
@@ -48,6 +50,7 @@ node cloud/build.mjs
 wrangler d1 migrations apply uploadsoul-memory --remote --config cloud/wrangler.jsonc
 wrangler deploy --keep-vars --config cloud/wrangler.jsonc
 node tests/vault.e2e.cjs
+node tests/google-login.e2e.cjs
 node tests/film.e2e.cjs
 ~~~
 

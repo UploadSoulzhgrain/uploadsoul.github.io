@@ -39,10 +39,13 @@ export const AuthProvider = ({ children }) => {
     const value = {
         signUp: (data) => supabase.auth.signUp(data),
         signIn: (data) => supabase.auth.signInWithPassword(data),
-        signInWithGoogle: () => supabase.auth.signInWithOAuth({
+        signInWithGoogle: ({studio = false} = {}) => supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {
-                redirectTo: window.location.origin
+                redirectTo: window.location.origin + (
+                    import.meta.env.VITE_STUDIO_STANDALONE === '1' ? '/login' :
+                    studio ? '/studio' : ''
+                )
             }
         }),
         signOut: () => supabase.auth.signOut(),
