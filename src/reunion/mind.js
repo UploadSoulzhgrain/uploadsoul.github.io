@@ -126,7 +126,7 @@ function catchUp(memory,noQuestions){
 }
 
 function voice(profile, memories) {
-  const habits = memories.filter(m => m.kind === 'style'&&!m.cue&&!m.opening).slice(0,4).map(m=>m.text).join(' ')
+  const habits = memories.filter(m => m.kind === 'style'&&!m.cue&&!m.opening&&!m.situation).slice(0,4).map(m=>m.text).join(' ')
   const nickname = clean(profile?.nickname) || habits.match(/(?:以后就|总是|平时|经常|常常|喜欢|习惯|爱)(?:叫我|喊我)[“「]?([\p{L}]{1,6})(?=[”」，。！!\s]|$)/u)?.[1] || ''
   const style = clean(profile?.style) + ' ' + habits
   return {
@@ -157,7 +157,7 @@ export function preferLocalReply(input,answer){
 export function contextFor(text, memories){
   const known=confirmed(memories)
   const related=retrieve(text,known.filter(m=>m.kind!=='style'))
-  const style=known.filter(m=>m.kind==='style'&&!m.cue&&!m.opening).slice(0,4)
+  const style=known.filter(m=>m.kind==='style'&&!m.cue&&!m.opening&&!m.situation).slice(0,4)
   return [...style,...related].map(({id,text,kind,confirmed})=>({id,text,kind,confirmed}))
 }
 
@@ -218,7 +218,7 @@ export function reply(text, profile, memories, messages = []) {
   if (!ask && joyful.test(input)) return turn((plain ? '嗯，真好。' : '好啊，真替你高兴！') + (brief || noQuestions ? '' : '快跟我讲讲。'), 'happy')
 
   const query = continuing ? previous : input
-  const memory = retrieve(query, known.filter(m=>!m.cue&&!m.opening))[0]
+  const memory = retrieve(query, known.filter(m=>!m.cue&&!m.opening&&!m.situation))[0]
   if (memory) {
     const lead = memory.kind === 'recent' ? '你上回说' : '你提过'
     const tail = ask && /哪|谁|几|怎么|什么|为什么|是不是/u.test(input) ? '再细的，我就说不准了。' : ''

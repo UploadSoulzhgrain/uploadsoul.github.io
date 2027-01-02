@@ -38,6 +38,9 @@ export function readBackup(data){
       typeof (m.origin??'')==='string'&&m.text.length<=3000&&typeof m.confirmed==='boolean'&&kinds.includes(m.kind)&&
       (m.cue===undefined||typeof m.cue==='string'&&m.cue.length<=400)&&
       (m.narrator===undefined||typeof m.narrator==='string'&&m.narrator.length<=24)&&
+      (m.situation===undefined||typeof m.situation==='string'&&m.situation.length<=20)&&
+      (m.topicKey===undefined||typeof m.topicKey==='string'&&m.topicKey.length<=18)&&
+      (m.noPrompt===undefined||typeof m.noPrompt==='boolean')&&
       (m.eventDate===undefined||typeof m.eventDate==='string'&&m.eventDate.length<=10)&&
       (!m.previous||(typeof m.previous.text==='string'&&m.previous.text.length<=100))&&
       (!m.asset||mediaSource(m.asset.url)))||
@@ -49,6 +52,7 @@ export function readBackup(data){
   if(data.voices!==undefined&&(!Array.isArray(data.voices)||!data.voices.every(v=>typeof v?.id==='string'&&
     typeof v.name==='string'&&mediaSource(v.url)&&v.url.startsWith('data:audio/')&&
     (v.verifiedLine===undefined||typeof v.verifiedLine==='string'&&v.verifiedLine.length<=100)&&
+    (v.replayExact===undefined||typeof v.replayExact==='boolean')&&
     (v.playOnOpening===undefined||typeof v.playOnOpening==='boolean')&&
     (v.transcript===undefined||typeof v.transcript==='string'&&Number.isFinite(v.speed)))))throw Error('无效的声音资料')
   if(typeof (data.profile.relationship??'')!=='string'||(data.type!==undefined&&typeof data.type!=='string'))throw Error('无效的关系')

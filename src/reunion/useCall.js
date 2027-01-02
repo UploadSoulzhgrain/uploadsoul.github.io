@@ -1,26 +1,40 @@
 import {useEffect,useRef,useState} from 'react'
 import {call,listen,play,deviceVoice,playLocalVoice} from './audio.js'
+import {chooseClip} from '../engine/values.js'
 import {utterance} from './inference.js'
-import {decide} from '../engine/decision.js'
-import {contextFor,greeting,suggestMemory,preferLocalReply} from './mind.js'
+import {converse,agenda,mayVolunteer,noteFor,openMeeting} from '../engine/continuity.js'
+import {contextFor,suggestMemory,preferLocalReply} from './mind.js'
 
-export function useCall({profile,memories,suggest,health,toast,device,voices,assist,transcribeCloud,narration}){
+export function useCall({profile,memories,suggest,health,toast,device,voices,assist,voiceHints,transcribeCloud,narration,touches,onRecall,paused,draft}){
   const [connected,setConnected]=useState(false), [mic,setMic]=useState(false)
   const [phase,setPhase]=useState('idle'),[messages,setMessages]=useState([])
   const [muted,setMuted]=useState(false),[level,setLevel]=useState(0)
+  const [round,setRound]=useState(0)
   const [emotion,setEmotion]=useState('warm'),[seconds,setSeconds]=useState(0)
   const [caption,setCaption]=useState(''),[keyboard,setKeyboard]=useState(false)
   const engine=useRef({turn:null,ctx:null,muted:false,open:false,token:0,phase:'idle',history:[]}).current
-  Object.assign(engine,{profile,memories,suggest,health,toast,device,voices,assist,transcribeCloud,narration})
+  Object.assign(engine,{profile,memories,suggest,health,toast,device,voices,assist,voiceHints,transcribeCloud,narration,touches,onRecall,paused,draft})
   useEffect(()=>{
     if(!health.llm||engine.open)return
     const preload=new AbortController()
     const timer=setTimeout(()=>{
       call('prepare',{profile,memories:contextFor('',memories),
-        messages:[{role:'assistant',text:greeting(profile,memories).text}],text:'你好'},preload.signal).catch(()=>{})
+        messages:[{role:'assistant',text:openMeeting(profile,memories,touches).text}],text:'你好'},preload.signal).catch(()=>{})
     },180)
     return ()=>{clearTimeout(timer);preload.abort()}
   },[profile,memories,health.llm])
+  // One local initiative per user turn. Back off while the user is typing,
+  // listening privately, in a dialog, or speaking to the microphone.
+  useEffect(()=>{
+    if(!connected||phase!=='ready'||paused||draft||muted||profile.initiative!=='active')return
+    const timer=setTimeout(()=>{
+      const {profile,memories:list,history,phase,draft,paused:panel,muted,spoken}=engine
+      if(!engine.open||!mayVolunteer({profile,list,history,phase,draft,panel,hidden:document.hidden,muted,spoken}))return
+      const next=agenda(profile,list,engine.touches,history)[0]
+      if(next){engine.spoken=true;speak(next,prepare())}
+    },18000)
+    return ()=>clearTimeout(timer)
+  },[phase,messages,connected,paused,draft,profile.initiative,muted])
   function state(next) {engine.phase=next;setPhase(next)}
   function record(msg){
     engine.history=[...engine.history.slice(-79),msg]
@@ -36,7 +50,7 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
         setMessages(engine.history)
       }
     }
-    setLevel(0)
+    setLevel(0);setRound(0)
     state(engine.open?'ready':'idle')
   }
   function prepare(){
@@ -51,12 +65,12 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
     setCaption(text)
     state('loading')
     let buffer
-    const clip=engine.voices?.find(v=>v.playOnOpening===true&&answer.opening&&v.verifiedLine===text)
+    const clip=chooseClip(engine.voices,answer)
     if(clip&&engine.ctx){
       try{
         const raw=Uint8Array.from(atob(clip.url.split(',')[1]),ch=>ch.charCodeAt(0))
         buffer=await engine.ctx.decodeAudioData(raw.buffer)
-        answer={...answer,method:'本人原声回放'}
+        answer={...answer,method:answer.method?answer.method+' · 原声回放':'本人原声回放'}
         setCaption('原声 · '+text)
       }catch{if(!signal.aborted)engine.toast('这段录音无法播放，已显示字幕')}
     }else if(engine.health.tts && engine.ctx){
@@ -66,6 +80,7 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
       }catch{if(!signal.aborted)engine.toast('语音合成暂不可用，已显示字幕')}
     }
     if(signal.aborted)return
+    if(answer.sources?.length)engine.onRecall?.(answer.sources)
     record({...answer,role:'assistant'})
     if(!buffer){
       setKeyboard(true)
@@ -80,12 +95,12 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
       return
     }
     state('speaking')
-    try{await play(engine.ctx,buffer,signal,setLevel,()=>engine.muted)}
+    try{await play(engine.ctx,buffer,signal,setLevel,()=>engine.muted,setRound)}
     catch{if(!signal.aborted)engine.toast('播放失败，可以继续打字')}
     if(!signal.aborted)state('ready')
   }
   function init(){
-    engine.open=true;engine.history=[]
+    engine.open=true;engine.history=[];engine.spoken=false;engine.before=engine.touches||{}
     setMessages([]);setConnected(true);setSeconds(0)
     if(window.AudioContext){
       engine.ctx=new AudioContext()
@@ -102,7 +117,8 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
     const signal=prepare()
     const {profile,memories,history}=engine
     record({role:'user',text})
-    const idea=suggestMemory(text)
+    engine.spoken=false
+    const idea=noteFor(text,history)
     if(idea)engine.suggest(idea)
     state('thinking');setCaption(text);setEmotion('thoughtful')
     let recall
@@ -111,17 +127,18 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
       catch{if(!signal.aborted)engine.toast('本机语义检索暂不可用，已切回原文匹配')}
     }
     if(signal.aborted)return
-    const fallback=decide(text,profile,memories,history,recall)
+    const fallback=converse(text,profile,memories,history,recall,engine.before)
     let answer=fallback
     // Exact quotes, missing biography, requests for silence and identity are guarded locally.
     const eligible=!fallback.sources.length&&!preferLocalReply(text,fallback)
-    const brief=engine.assist&&eligible?utterance(text,profile,memories,history):null
+    const expressive=fallback.method==='按相处习惯接话'&&!fallback.locked&&!fallback.personalized
+    const brief=engine.assist&&(eligible||expressive)?utterance(text,profile,memories,history,engine.voiceHints):null
     if(brief){
       try{
         const result=await engine.assist('express',brief,signal)
-        if(!signal.aborted&&result.text&&!/我记得|我以前|那年我|小时候我|我们曾经|我曾经|我家里|我当年|我刚刚|我刚才/.test(result.text)&&
+        if(!signal.aborted&&result.text&&result.text!==history.at(-1)?.text&&!/我记得|我以前|那年我|小时候我|我们曾经|我曾经|我家里|我当年|我刚刚|我刚才/.test(result.text)&&
           !(/不追问|少问/.test(brief.style)&&/[?？]/.test(result.text))){
-          answer={text:result.text,emotion:fallback.emotion,method:'云端接话',sources:[]}
+          answer={text:result.text,emotion:fallback.emotion,method:'云端接话',sources:brief.samples?engine.voiceHints.filter(v=>brief.samples.includes(v.text)).map(v=>v.id):[]}
         }
       }catch(e){if(!signal.aborted)engine.toast(e.message+'，已切回本机')}
     }else if(engine.health.llm&&eligible){
@@ -177,7 +194,7 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
     if(useMic)enableMic()
     else setKeyboard(true)
     const opening=engine.voices?.find(v=>v.playOnOpening===true&&v.verifiedLine)
-    speak(opening?{opening:true,text:opening.verifiedLine,emotion:'warm',sources:[]}:greeting(engine.profile,engine.memories),prepare())
+    speak(opening?{opening:true,text:opening.verifiedLine,emotion:'warm',sources:[]}:openMeeting(engine.profile,engine.memories,engine.touches),prepare())
   }
   function end(){
     engine.open=false;disableMic();stop();clearInterval(engine.timer)
@@ -189,7 +206,8 @@ export function useCall({profile,memories,suggest,health,toast,device,voices,ass
     window.addEventListener('pagehide',end)
     return ()=>{window.removeEventListener('pagehide',end);end()}
   },[])
-  return {connected,phase,messages,emotion,seconds,level,caption,mic,keyboard,muted,
+  return {connected,phase,messages,emotion,seconds,level,round,caption,mic,keyboard,muted,
     toggleKeyboard:()=>setKeyboard(x=>!x),toggleMute:()=>{engine.muted=!engine.muted;if(engine.muted&&engine.systemVoice)stop();setMuted(engine.muted)},
-    toggleMic:()=>mic?disableMic():enableMic(),stop,send,begin,end}
+    toggleMic:()=>mic?disableMic():enableMic(),stop:()=>{engine.spoken=true;stop()},send,begin,end,
+    startTopic:()=>{if(engine.phase==='ready'){engine.spoken=true;speak(converse('你起个话题',engine.profile,engine.memories,engine.history,null,engine.touches),prepare())}}}
 }

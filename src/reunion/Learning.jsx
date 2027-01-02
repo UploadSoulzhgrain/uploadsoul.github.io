@@ -1,9 +1,12 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,BookOpen,Check,ChevronRight,Pause,RotateCcw,Send,Undo2} from 'lucide-react'
 import {Link} from 'react-router-dom'
+import Reunion from './Reunion.jsx'
+import {useAuth} from '../contexts/AuthContext'
 import Logo from '../components/common/Logo'
 import {useDevice} from './useDevice.js'
-import {decide,revise,undoRevision,tendencies} from '../engine/decision.js'
+import {converse} from '../engine/continuity.js'
+import {revise,undoRevision,tendencies} from '../engine/decision.js'
 import {prompts,sample} from '../engine/fixtures.js'
 import {newId} from './personas.js'
 import {reply} from './mind.js'
@@ -46,7 +49,7 @@ export function Learning({data,update,device,demo=false,startQuery,onAsk}){
     onAsk?.(query);setAsked(query);setInput(query);setNotice('');setEditing(false)
   }
   const before=asked&&reply(asked,profile,memories)
-  const answer=asked&&decide(asked,profile,memories,[],current)
+  const answer=asked&&converse(asked,profile,memories,[],current,data.touches)
   const refs=answer?answer.sources.map(id=>memories.find(m=>m.id===id&&m.confirmed)).filter(Boolean):[]
   const example=refs.find(m=>m.kind==='style'&&m.cue)
   const last=memories.find(m=>m.id===lastChange)
@@ -122,6 +125,8 @@ export function Learning({data,update,device,demo=false,startQuery,onAsk}){
 }
 
 export function LearningDemo(){
+  const {session}=useAuth()
+  const [room,setRoom]=useState(null)
   const [model,setModel]=useState({}),[loading,setLoading]=useState(false),[cloudError,cloudNote]=useState('')
   async function showSample(i){
     if(model[i]||loading)return
@@ -146,6 +151,16 @@ export function LearningDemo(){
     if(patch.profile)setEnabled(patch.profile.learnOnDevice===true)
     setPeople(prev=>prev.map((person,i)=>i===idx?{...person,...patch}:person))
   }
+  if(room)return <Reunion key={'demo'+idx} data={room} setData={setRoom} health={{}} home="/" device={device}
+    account={session} back={()=>setRoom(null)} demo/>
+  function meet(){
+    const story=(text,eventDate)=>({id:newId(),text,eventDate,topicKey:'海棠书社',origin:'虚构故事',kind:'story',confirmed:true,createdAt:Date.now()})
+    setRoom({...data,age:idx?'older':'none',profile:{...data.profile,learnOnDevice:enabled,initiative:'active',
+      style:idx?'温暖健谈':'自然简短',responseMode:idx?'solve':'listen'},memories:[
+        ...data.memories,story('街角的小屋挂上了书社的牌子。','1989'),story('书社搬到了南边的大院里。','1997'),
+        {id:newId(),kind:'recent',text:'我准备去面试。',origin:'虚构近况',createdAt:Date.now()-86400000*4,confirmed:true}
+      ]})
+  }
   return <div className="us-app studio learn-demo">
     <div className="studio-top"><Link to="/studio/"><Logo size="sm"/></Link><Link to="/studio/"><ArrowLeft size={16}/>我的分身</Link></div>
     <div className="studio-grid">
@@ -169,7 +184,7 @@ export function LearningDemo(){
           </details>
           <Learning key={idx} startQuery={query} onAsk={setQuery} data={{...data,profile:{...data.profile,learnOnDevice:enabled}}} demo update={update} device={device}/>
         </div>
-        <div className="studio-finish"><div className="studio-row"><span>两个示例档案分别学习</span><Link className="us-primary" to="/studio/">创建自己的分身 <ArrowRight size={16}/></Link></div></div>
+        <div className="studio-finish"><div className="studio-row"><button type="button" className="us-outline" onClick={meet}>和{data.profile.name}见面</button><Link className="us-primary" to="/studio/">创建自己的分身 <ArrowRight size={16}/></Link></div></div>
       </div>
     </div>
   </div>

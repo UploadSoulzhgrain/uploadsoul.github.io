@@ -1,3 +1,4 @@
+import {mergeTouches} from '../engine/continuity.js'
 import {lockArchive, unlockArchive} from './archive.js'
 import {readBackup} from './attachments.js'
 import {normalizePersona,newId} from './personas.js'
@@ -23,7 +24,7 @@ export function vault(owner,session,send=fetch){
         credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
         signal:AbortSignal.timeout(90000)})
     }catch{throw Error('无法连接云端。本机资料仍然保留，请检查网络并刷新。')}
-    if (!response.ok) throw Error(errors[response.status]||'云服务暂时不可用，请稍后再试。')
+    if (!response.ok) throw Object.assign(Error(errors[response.status]||'云服务暂时不可用，请稍后再试。'),{status:response.status})
     return response
   }
   return {
@@ -86,6 +87,7 @@ export async function reconcile(local,remote,baseVersion){
     else if(attr!==undefined)merged[group].push(source.get(key))
     else merged[group]=source.get(key)
   }
+  merged.touches=mergeTouches(local.touches,remote.touches,merged.memories)
   merged.memories.sort((a,b)=>b.createdAt-a.createdAt)
   const result=normalizePersona(merged)
   if(result.age!==merged.age || result.reference!==merged.reference)return null
@@ -109,7 +111,7 @@ export async function synchronize(api,local,head,pass){
       if(!data)return {conflict:true,remote}
     }
     const f=await fingerprints(remote), next=await fingerprints(data)
-    if(Object.keys(f).length===Object.keys(next).length && Object.keys(f).every(k=>f[k]===next[k]))saved=head
+    if(JSON.stringify(remote.touches)===JSON.stringify(data.touches)&&Object.keys(f).length===Object.keys(next).length && Object.keys(f).every(k=>f[k]===next[k]))saved=head
   }
   if(!saved)saved=await api.put(head||{slot:newId()},data,pass)
   return {data,sync:{...saved,base:await fingerprints(data)}}

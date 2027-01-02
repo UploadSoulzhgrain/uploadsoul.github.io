@@ -61,7 +61,7 @@ export function RecordClip({onFile,toast,disabled,limit=30}){
   </button>
 }
 
-export default function VoiceLibrary({data,update,toast,connected}){
+export default function VoiceLibrary({data,update,toast,connected,canTranscribe}){
   const [removing,setRemoving]=useState(null)
   const [busy,setBusy]=useState(false)
   const {voices,reference}=data
@@ -114,8 +114,10 @@ export default function VoiceLibrary({data,update,toast,connected}){
           item.playOnOpening?{...item,playOnOpening:false}:item)})
         toast(words?'将播放这段开场原声':'已停用原声开场')
       }}/>
+      {v.verifiedLine&&<label className="us-learn"><input type="checkbox" checked={v.replayExact===true} disabled={connected}
+        onChange={e=>update({voices:voices.map(x=>x.id===v.id?{...x,replayExact:e.target.checked}:x)})}/>学过的回答逐字命中「{v.verifiedLine}」时播放这句原声</label>}
       {v.transcript&&<><p>{v.transcript}</p><small>估计每分钟 {v.speed} 个汉字，含停顿。核对听写后再参考语速。</small></>}
-      {!connected&&<div className="us-row">{!v.transcript?
+      {!connected&&(canTranscribe||v.transcript)&&<div className="us-row">{!v.transcript?
         <button disabled={analyzing} onClick={()=>analyze(v)}>{analyzing?'正在听写…':'听写并估算语速'}</button>:
         <button onClick={()=>{
           const rate=Math.min(1.25,Math.max(.75,Math.round(v.speed/240*20)/20))

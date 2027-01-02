@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs'
 import {vault, fingerprints, reconcile, synchronize} from '../src/reunion/cloud.js'
 import {createPersona, newId} from '../src/reunion/personas.js'
 import {greeting,contextFor} from '../src/reunion/mind.js'
+import {checkSync} from '../src/reunion/checkSync.js'
 import worker from '../cloud/worker.mjs'
 
 test('production studio preflights allow JSON inference and reject unrelated origins',async()=>{
@@ -70,6 +71,8 @@ test('encrypted archive round trip, account boundaries, racing versions and dele
   }
   const client=id=>vault(id,{user:{id},access_token:id},req)
   const alice=client(a),bob=client(b)
+  assert.match(await checkSync(()=>client(a)),/自检通过/)
+  assert.deepEqual(await alice.list(),[])
   assert.equal((await req(url)).status,401)
   assert.equal((await req(url,{headers:{Origin:'https://unrelated.test'}})).status,403)
   assert.equal((await req(url,{method:'OPTIONS',headers:{Origin:'http://127.0.0.1:5814'}})).status,204)

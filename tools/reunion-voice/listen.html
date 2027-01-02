@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>听听哪句更像 · UploadSoul</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f5f2ea;color:#203932;max-width:680px;margin:6vh auto;padding:0 20px;font:16px/1.7 system-ui,'Microsoft YaHei',sans-serif}
+h1{font:600 clamp(26px,6vw,37px)/1.3 Georgia,serif;margin:.5em 0}
+.brand{font:600 16px Georgia;letter-spacing:.06em;color:#916837}
+section{background:#fffefa;border:1px solid #d7d7ca;border-radius:20px;padding:22px;margin:20px 0}
+p,small{color:#5c665e}
+button,select,input{max-width:100%;font:inherit;border:1px solid #b5c6b9;border-radius:10px;padding:8px 13px;background:#fffefa;color:inherit}
+button{cursor:pointer}button:disabled{opacity:.6;cursor:default}button.primary,button[aria-pressed=true]{background:#174e44;color:white}
+input{display:block;width:100%;font-size:14px;margin:5px 0 18px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+select{display:block;width:100%}label{font-size:15px}h2{font-size:19px}
+#status{font-size:14px;min-height:24px}#result{white-space:pre-wrap;overflow-wrap:anywhere}
+</style></head>
+<body>
+<header class="brand">UploadSoul　/　声音实验室</header>
+<h1>听听哪句更像</h1>
+<p>用一段本人原声作参照，比较两份说同一句话的样本。随机分配 A、B，按有声片段的能量近似匹配音量。只在本机处理，刷新即清空。</p>
+<section id="setup">
+<form id="files">
+<label>本人原声<input type="file" accept="audio/*" required></label>
+<label>候选一<input type="file" accept="audio/*" required></label>
+<label>候选二<input type="file" accept="audio/*" required></label>
+<button class="primary" id="start">开始盲听</button>
+</form>
+<p><small>仅使用获准的音频。每段最长 60 秒、最多 16 MB。建议由一人准备样本，另一人试听。请先调低耳机音量。</small></p>
+</section>
+<section id="audition" hidden>
+<button id="ref" type="button" data-play="0">听原声</button>
+<button type="button" id="stop">停止</button>
+<form id="rate">
+<div class="row" id="choices"></div>
+<button class="primary" id="show" disabled>查看结果</button>
+</form>
+<div id="result" role="status"></div>
+</section>
+<div id="status" role="status"></div>
+<button id="clear" hidden>清空并重来</button>
+<script>
+const el=id=>document.getElementById(id)
+const dims=['像不像本人','说得自然吗','语气和停顿','字音清楚吗']
+const fields=[...document.querySelectorAll('input')]
+const heard=new Set()
+let context,clips,source,buttons,loading=false
+function stop(){
+  if(source){source.onended=null;source.stop();source=null}
+  buttons?.forEach(btn=>btn.setAttribute('aria-pressed','false'))
+}
+function volume(buffer){
+  const n=Math.max(1,Math.round(buffer.sampleRate*.04)),levels=[]
+  let peak=0
+  for(let c=0;c<buffer.numberOfChannels;c++){
+    const a=buffer.getChannelData(c)
+    for(let i=0;i<a.length;i+=n){
+      let energy=0
+      for(let j=i;j<Math.min(i+n,a.length);j++){
+        peak=Math.max(peak,Math.abs(a[j]))
+        energy+=a[j]*a[j]
+      }
+      levels.push(Math.sqrt(energy/n))
+    }
+  }
+  levels.sort((a,b)=>a-b)
+  const loud=levels[Math.floor(levels.length*.9)]
+  if(!Number.isFinite(peak)||loud<.0001)throw Error('有一段几乎无声，换个片段试试。')
+  return {loud,peak}
+}
+function column(id){
+  const root=document.createElement('div')
+  const button=document.createElement('button')
+  button.type='button';button.dataset.play=id;button.textContent='听 '+(id===1?'A':'B')
+  root.append(button)
+  for(const name of dims){
+    const label=document.createElement('label')
+    label.textContent=name
+    const select=document.createElement('select')
+    select.required=true
+    select.append(new Option('请选择',''))
+    for(let i=1;i<=5;i++)select.append(new Option(i+' 分'+(i===1?' · 很差':i===5?' · 很好':''),i))
+    label.append(select);root.append(label)
+  }
+  el('choices').append(root)
+}
+el('files').onsubmit=async e=>{
+  e.preventDefault()
+  if(loading)return
+  loading=true
+  el('start').disabled=true
+  const files=fields.map(f=>f.files[0])
+  fields.forEach(f=>f.disabled=true)
+  try{
+    if(files.some(f=>!f||f.size>16*1024*1024))throw Error('请为每个位置选择 16 MB 以内的音频。')
+    if(files[1].name===files[2].name)throw Error('请给候选文件取不同名称，以便核对。')
+    if(crypto.getRandomValues(new Uint8Array(1))[0]%2)[files[1],files[2]]=[files[2],files[1]]
+    context=new AudioContext()
+    clips=[]
+    for(const f of files){
+      const audio=await context.decodeAudioData(await f.arrayBuffer())
+      if(audio.duration>60)throw Error('请把长音频剪到 60 秒内。')
+      clips.push({name:f.name,audio,...volume(audio)})
+    }
+    const level=Math.min(.09,...clips.map(c=>Math.min(.8*c.loud/c.peak,3*c.loud)))
+    for(const clip of clips)clip.gain=level/clip.loud
+    column(1);column(2)
+    el('setup').hidden=true
+    el('audition').hidden=el('clear').hidden=false
+    buttons=[...document.querySelectorAll('[data-play]')]
+    buttons.forEach(btn=>btn.onclick=async()=>{
+      stop()
+      await context.resume()
+      stop()
+      const idx=Number(btn.dataset.play),clip=clips[idx]
+      const gain=context.createGain()
+      gain.gain.value=clip.gain;gain.connect(context.destination)
+      source=context.createBufferSource()
+      source.buffer=clip.audio;source.connect(gain)
+      btn.setAttribute('aria-pressed','true')
+      source.onended=()=>{
+        btn.setAttribute('aria-pressed','false')
+        heard.add(idx)
+        if(heard.size===3){
+          el('show').disabled=false
+          el('status').textContent='按第一印象打分。若都不自然，两份都可以给低分。'
+        }
+        source=null
+      }
+      source.start()
+    })
+    el('status').textContent='请把原声和两个候选各听完一遍，再打分。'
+  }catch(err){
+    el('status').textContent=err.name==='EncodingError'?'浏览器无法解码，请试试 WAV 或 MP3。':err.message
+    if(context)await context.close()
+    clips=null;loading=false;el('start').disabled=false
+    fields.forEach(f=>f.disabled=false)
+  }
+}
+el('rate').onsubmit=e=>{
+  e.preventDefault()
+  if(heard.size!==3)return
+  stop()
+  const scores=[...document.querySelectorAll('select')].map(s=>{s.disabled=true;return s.value})
+  el('result').textContent=[0,1].map(i=>'\n'+['A','B'][i]+' · '+clips[i+1].name+'\n'+dims.map((d,j)=>d+' '+scores[4*i+j]).join('　')).join('\n')
+  el('show').hidden=true
+  el('status').textContent='一次试听只能代表这一句话。换一句语气不同的样本再比较。'
+}
+el('clear').onclick=()=>{stop();el('files').reset();location.reload()}
+el('stop').onclick=stop
+</script>
+</body></html>

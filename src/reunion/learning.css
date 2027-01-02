@@ -64,6 +64,12 @@
 .cut-box summary svg{display:inline;vertical-align:middle}
 .cut-box input,.cut-box audio,.cut-box .us-outline{margin-top:8px}
 .cut-clip{font-size:13px}
+.soul-temper{margin-top:20px}
+.temper-reading{margin-top:10px;background:#e9eee6;color:#254234;padding:13px 15px;border-radius:13px}
+.temper-reading strong{display:block;margin:3px 0 10px}
+.temper-reading p,.soul-temper details p{line-height:1.7;font-size:15px;overflow-wrap:anywhere}
+.soul-temper .us-fieldpair label{min-width:0}
+.soul-temper .us-fieldpair select{font-size:13px;padding-right:3px}
 .cut-wave{display:block;width:100%;height:82px;background:#ebe8dd;border-radius:9px;margin-top:9px}
 .cut-clip .us-range{white-space:nowrap}
 .cut-picks{max-height:130px;overflow:auto}

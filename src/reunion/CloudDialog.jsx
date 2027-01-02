@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {Cloud,LockKeyhole,Trash2,X} from 'lucide-react'
+import {checkSync} from './checkSync.js'
 import {vault,synchronize,fingerprints} from './cloud'
 import {readRecord,putPerson,listPeople} from './storage'
 
@@ -24,6 +25,13 @@ export default function CloudDialog({owner,session,close,refresh}){
     finally{setBusy(false)}
   }
   useEffect(()=>{dialog.current.showModal();load()},[])
+  async function verify(){
+    if(busy)return
+    setBusy(true);setNotice('');setError('')
+    try{setNotice(await checkSync(()=>vault(owner,session),setNotice))}
+    catch(e){setNotice('');setError(e.message)}
+    finally{setBusy(false)}
+  }
   async function perform(e){
     e.preventDefault()
     if(busy)return
@@ -79,6 +87,11 @@ export default function CloudDialog({owner,session,close,refresh}){
           {h&&<button disabled={busy} onClick={()=>select({person:p,head:h,mode:'remove'})}><Trash2 size={14}/>删除云端</button>}</div>
       </div>)}
       <button disabled={busy} type="button" onClick={load}>{busy?'读取中…':'刷新列表'}</button>
+      <details className="cut-box">
+        <summary>检查同步是否正常</summary>
+        <small>用当前账号模拟两端，上传、取回并合并临时虚构档案，完成后自动清理。不会打开个人资料。请保持此页打开。</small>
+        <button type="button" className="us-outline" disabled={busy} onClick={verify}>运行同步自检</button>
+      </details>
     </>:<form onSubmit={perform}>
       <p><strong>{person?.name||'加密档案 · '+head.slot.slice(0,8)}</strong></p>
       <p>{remove?'云端副本将被删除，本机资料保留。请输入档案密码确认。':

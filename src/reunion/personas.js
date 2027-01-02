@@ -1,3 +1,4 @@
+import {pruneTouches} from '../engine/continuity.js'
 // Domain data stays independent from any particular speech, language or video provider.
 export const personaTypes={
   immortality:{label:'我自己',tag:'个人分身',relationship:'本人',goal:'记录自己的经历，留给未来和家人。'},
@@ -28,7 +29,8 @@ export function normalizePersona(data){
   const photos=data.photos||[]
   const voices=data.voices||[]
   const age=['middle','older','none'].includes(data.age)||photos.some(p=>p.id===data.age)?data.age:photos[0]?.id||'none'
-  return {...base,profile:{...base.profile,...data.profile},age,photos,voices,
+  const touches=pruneTouches(data.touches,data.memories)
+  return {...base,...(Object.keys(touches).length?{touches}:{}),profile:{...base.profile,...data.profile},age,photos,voices,
     scene:data.scene||base.scene,memories:data.memories||[],
     reference:voices.some(v=>v.id===data.reference)?data.reference:null,
     ready:Boolean(data.ready??true)}

@@ -39,7 +39,7 @@ export function tendencies(list){
   const asks=pairs.filter(m=>/[?？]|吗[呀啊]?[。！]?$/u.test(m.text)).length
   const lengths=pairs.map(m=>clean(m.text).length).sort((a,b)=>a-b)
   const median=lengths.length?lengths[Math.floor(lengths.length/2)]:0
-  const directions=styles.filter(m=>!m.cue)
+  const directions=styles.filter(m=>!m.cue&&!m.situation)
   const prefers=directions.find(m=>/少问|不(?:想|爱|要|喜欢)?追问|先听|听我说完|安静倾听|不多问|喜欢追问|多问几句/.test(m.text))
   const brief=directions.find(m=>/简短|话少|惜字如金|寡言|少说|短句/.test(m.text))
   const listen=prefers?!/喜欢追问|多问几句/.test(prefers.text):pairs.length>=5&&asks/pairs.length<=.2
@@ -88,7 +88,7 @@ function continueStory(history,known){
   const last=stories.find(m=>previous?.sources?.includes(m.id))
   if(!last)return null
   const when=dateOf(last),names=people(last.text)
-  const next=stories.filter(m=>!mentioned.has(m.id)&&dateOf(m)>when&&when&&(
+  const next=stories.filter(m=>!m.noPrompt&&!mentioned.has(m.id)&&dateOf(m)>when&&when&&(
     names.length?people(m.text).some(name=>names.includes(name)):last.narrator&&last.narrator===m.narrator
   )).sort((a,b)=>dateOf(a).localeCompare(dateOf(b)))[0]
   if(!next)return {text:'后来的事我还不清楚。',emotion:'thoughtful',method:'没有后续记录',locked:true,sources:[]}
@@ -100,7 +100,7 @@ function continueStory(history,known){
 export function decide(query,profile,list,history=[],result){
   const known=confirmed(list).filter(m=>!privateText(m.text))
   const type=intent(query)
-  const turns=known.filter(m=>m.kind!=='style'||!m.cue||compatible(query,m.cue))
+  const turns=known.filter(m=>!m.situation&&(m.kind!=='style'||!m.cue||compatible(query,m.cue)))
   const effect=tendencies(known)
   const filtered=turns.filter(m=>!m.cue||!privateText(m.text)&&!(effect.listen&&/[?？]/.test(m.text)))
   const base=reply(query,profile,filtered,history)

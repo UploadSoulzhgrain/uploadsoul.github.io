@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Check,Scissors} from 'lucide-react'
+import {assess,rumbleFilter} from '../engine/acoustics.js'
 import {cut,envelope,locate} from '../engine/segments.js'
 import {wave} from './audio.js'
 import {toMedia} from './attachments.js'
@@ -8,6 +9,7 @@ import {newId} from './personas.js'
 const hz=24000
 function Editor({sound,add,close,toast}){
   const [channel,setChannel]=useState(0),[range,setRange]=useState([0,Math.min(8,sound.duration)])
+  const [clean,setClean]=useState(false)
   const [gain,setGain]=useState(1),[words,setWords]=useState(''),[checked,setChecked]=useState(false)
   const [busy,setBusy]=useState(false),[preview,setPreview]=useState('')
   const [start,end]=range
@@ -16,10 +18,13 @@ function Editor({sound,add,close,toast}){
   const bars=useMemo(()=>envelope(pcm),[pcm])
   const result=useMemo(()=>{
     try{
-      const part=cut(pcm,sound.sampleRate,start,end,gain)
-      return {...part,blob:wave([part.pcm],sound.sampleRate,sound.sampleRate)}
+      const source=cut(pcm,sound.sampleRate,start,end,1)
+      const filtered=clean?rumbleFilter(source.pcm,sound.sampleRate):source.pcm
+      const part=cut(filtered,sound.sampleRate,0,filtered.length/sound.sampleRate,gain)
+      const stats=assess(source.pcm,sound.sampleRate)
+      return {...part,stats,blob:wave([part.pcm],sound.sampleRate,sound.sampleRate)}
     }catch(e){return {error:e.message}}
-  },[pcm,start,end,gain,sound])
+  },[pcm,start,end,gain,sound,clean])
   useEffect(()=>{
     if(!result.blob){setPreview('');return}
     const url=URL.createObjectURL(result.blob)
@@ -34,7 +39,7 @@ function Editor({sound,add,close,toast}){
     setBusy(true)
     try{
       const track=await toMedia(new File([result.blob],'原声 '+start.toFixed(2)+'–'+end.toFixed(2)+' 秒.wav',{type:'audio/wav'}))
-      add({id:newId(),...track,verifiedLine:words.trim(),sourceCut:{start,end,channel,gain:result.gain}})
+      add({id:newId(),...track,verifiedLine:words.trim(),sourceCut:{start,end,channel,gain:result.gain,rumbleFilter:clean}})
       setWords('');setChecked(false)
       toast('已保存选中的原声，可以继续选下一句')
     }catch(e){toast(e.message)}
@@ -55,9 +60,12 @@ function Editor({sound,add,close,toast}){
         <button type="button" key={i} aria-pressed={start===c.start&&end===c.end} onClick={()=>choose(c.start,c.end)}>{c.start.toFixed(1)}–{c.end.toFixed(1)} 秒</button>)}</div></>:<small>没有明显停顿，请手动调整选区。</small>}
     <label className="us-range">开始<input aria-label="选段开始" type="range" min="0" max={total} step=".01" value={start} onChange={e=>choose(Math.min(+e.target.value,end-.25),end)}/>{start.toFixed(2)} 秒</label>
     <label className="us-range">结束<input aria-label="选段结束" type="range" min="0" max={total} step=".01" value={end} onChange={e=>choose(start,Math.min(total,Math.max(+e.target.value,start+.25)))}/>{end.toFixed(2)} 秒</label>
-    <div className="us-prompts">{[1,2,4].map(g=><button key={g} aria-pressed={g===gain} onClick={()=>setGain(g)}>{g===1?'原音量':'放大至多 '+g+' 倍'}</button>)}</div>
+    <div className="us-prompts">{[1,2,4].map(g=><button key={g} aria-pressed={g===gain} onClick={()=>{setGain(g);setChecked(false)}}>{g===1?'原音量':'放大至多 '+g+' 倍'}</button>)}</div>
     {result.error?<p>{result.error}</p>:<>
       <small>选中 {(end-start).toFixed(2)} 秒 · 实际增益 {result.gain.toFixed(1)} 倍{result.clipped>.003?' · 原声有削波，请检查失真':''}</small>
+      <div className="us-prompts"><button type="button" aria-pressed={clean} onClick={()=>{setClean(!clean);setChecked(false)}}>{clean?'低频风声已减弱 · 还原':'减弱低频风声'}</button>
+        {preview&&<a download={clean?'选段-减弱风声.wav':'选段-原声.wav'} href={preview}>下载选段 WAV</a>}</div>
+      <small>估计有声 {result.stats.seconds.toFixed(1)} 秒 · 最长连续 {result.stats.longest.toFixed(1)} 秒。{result.stats.warnings.join('。')||'请试听，确认没有背景音乐、风浪和其他人声。'}</small>
       {preview&&<audio controls src={preview} aria-label="选段试听"/>}
       <input aria-label="选段原话" placeholder="听到的原话（可稍后填）" maxLength={100} value={words} onChange={e=>setWords(e.target.value)}/>
       <label className="us-learn"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>我已听过，这段只有目标人物说话且获准使用</label>

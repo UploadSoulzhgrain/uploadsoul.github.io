@@ -1,3 +1,4 @@
+import {articulation} from '../engine/acoustics.js'
 // Use an installed Mandarin voice only. Do not silently pass family text to a remote voice.
 export function deviceVoice(){
   return window.speechSynthesis?.getVoices().find(v=>v.localService===true&&/^(zh[-_](CN|TW|Hans|Hant)|cmn)/i.test(v.lang))
@@ -87,24 +88,24 @@ export async function listen(ctx, callbacks){
     work.port.onmessage=null;work.port.close();work.disconnect();input.disconnect();silent.disconnect()
   }
 }
-export function play(ctx,buffer,signal,onLevel,muted){
+export function play(ctx,buffer,signal,onLevel,muted,onRound=()=>{}){
   return new Promise((resolve,reject)=>{
     if(signal.aborted){reject(signal.reason);return}
-    const src=ctx.createBufferSource(), meter=ctx.createAnalyser(), data=new Uint8Array(512), volume=ctx.createGain()
-    meter.fftSize=512
-    src.buffer=buffer;src.connect(meter).connect(volume).connect(ctx.destination)
+    const src=ctx.createBufferSource(),volume=ctx.createGain()
+    const shape=articulation(buffer.getChannelData(0),buffer.sampleRate)
+    src.buffer=buffer;src.connect(volume).connect(ctx.destination)
+    const started=ctx.currentTime
     let raf
     function draw(){
       volume.gain.value=muted()?0:1
-      meter.getByteTimeDomainData(data)
-      const rms=Math.sqrt(data.reduce((sum,v)=>sum+((v-128)/128)**2,0)/data.length)
-      onLevel(Math.min(1,rms*7));raf=requestAnimationFrame(draw)
+      const pose=shape(ctx.currentTime-started+.025)
+      onLevel(pose.jaw);onRound(pose.round);raf=requestAnimationFrame(draw)
     }
     const stop=()=>src.stop()
     signal.addEventListener('abort',stop,{once:true})
     src.onended=()=>{
       signal.removeEventListener('abort',stop)
-      cancelAnimationFrame(raf);src.disconnect();volume.disconnect();meter.disconnect()
+      cancelAnimationFrame(raf);src.disconnect();volume.disconnect();onRound(0)
       onLevel(0)
       if(signal.aborted)reject(signal.reason)
       else resolve()

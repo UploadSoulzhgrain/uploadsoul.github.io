@@ -91,16 +91,19 @@ function createRig(canvas,photo,points,params){
       head:Math.min(1,Math.max(0,1-(y-face[152][1])/(.25*scale)))*Math.min(1,Math.min(x,1-x,y,1-y)*32)}
   })
   let raf,prev=0,blinkAt=2.3,jaw=0,smile=0,phase=0
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
+  let engaged=0
   const render=ms=>{
     raf=requestAnimationFrame(render)
     const t=ms/1000
-    const {motion,emotion,level,speaking,listening,track}=params.current
+    const {motion,emotion,level,round=0,speaking,listening,track}=params.current
     if(t-prev<(speaking ? .032 : .065))return
     phase+=Math.min(.1,t-prev)*(speaking?7.5:listening?5:3.5)
     prev=t
     if(t>blinkAt+.17)blinkAt=t+2.5+Math.random()*4.2
     const blink=t<blinkAt?0:Math.sin((t-blinkAt)*Math.PI/.17)
-    const amp=motion
+    const amp=reduced.matches?0:motion
+    engaged+=((listening?1:0)-engaged)*.12
     jaw+=(Math.min(1,Math.max(0,speaking?level:0))-jaw)*.55
     smile+=((emotion==='happy'?1:emotion==='thoughtful'?-.25:0)-smile)*.12
     // Blend measured rotations, with a smooth reversal at either end of the sample.
@@ -112,7 +115,7 @@ function createRig(canvas,photo,points,params){
       const a=track[k][axis], b=track[Math.min(k+1,len-1)][axis]
       return Math.min(limit,Math.max(-limit,a+(b-a)*(cursor-k)))
     }
-    const pitch=amp*(angle(1,.085,.024*Math.sin(t*1.5))+(listening?.06*Math.max(0,Math.sin(t*3.3)):0)+jaw*.024)
+    const pitch=amp*(angle(1,.085,.024*Math.sin(t*1.5))+(.036*engaged*Math.max(0,Math.sin(t*2.45)))+jaw*.024)
     const yaw=amp*angle(0,.15,Math.sin(t*.79)*.07+Math.sin(t*1.9)*.012)
     const roll=amp*angle(2,.05,Math.sin(t*1.2)*.022)
     const sy=Math.sin(yaw),cos=Math.cos(yaw)
@@ -128,6 +131,8 @@ function createRig(canvas,photo,points,params){
       verts[i*3+1]=y+(nod+weight*jaw*scale*.059+Math.sin(t*1.76)*.004*scale*head)*ratio
       verts[i*3+2]=z-u*sy
     }
+    // Lift inner brows gently while listening, relax them on a smile.
+    for(const j of [55,65,107,285,295,336])verts[3*j+1]-=(.006*engaged-.004*smile)*scale*ratio*amp
     eyelids.forEach((line,k)=>line.forEach((id,i)=>{
       const other=lidBelow[k][i]*3+1
       verts[id*3+1]+=(verts[other]-verts[id*3+1])*(blink*.96+smile*.07)
@@ -137,6 +142,7 @@ function createRig(canvas,photo,points,params){
       const coef=Math.sin(Math.PI*i/10)
       for(const id of [upper[i],lower[i]]){
         const v=id*3
+        verts[v]-=(face[id][0]-face[13][0])*.19*round
         verts[v+1]+=((id===lower[i]?.048:-.009)*jaw*coef-smile*.01*(1-coef))*scale*ratio
         inside.push(verts[v],verts[v+1],verts[v+2])
       }
