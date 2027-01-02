@@ -120,7 +120,7 @@ node tools/encoder/pack.mjs --fetch
 node tools/prepare-home-film.mjs "<已获准公开的首页原片路径>"
 node cloud/build.mjs --site
 node cloud/build.mjs
-node --test tests/personas.test.mjs tests/reunion.test.mjs tests/learning.test.mjs tests/cloud.test.mjs tests/engine.test.mjs tests/continuity.test.mjs tests/episodes.test.mjs
+node --test tests/personas.test.mjs tests/reunion.test.mjs tests/learning.test.mjs tests/cloud.test.mjs tests/engine.test.mjs tests/continuity.test.mjs tests/episodes.test.mjs tests/rollover.test.mjs
 node tools/encoder/benchmark.mjs
 node tests/engine.e2e.cjs
 node tests/listen.e2e.cjs
@@ -129,5 +129,7 @@ node tests/studio-live.e2e.cjs
 ```
 
 模型打包校验 SHA-256，默认读取上一级 tmp/us-engine 缓存。影像预处理需要 ffmpeg 与 ffprobe。浏览器测试需要 Playwright 和 Chromium，可用 PLAYWRIGHT_MODULE、CHROME_BIN、STUDIO_PREVIEW 指向现有环境。TEST_MOTION 可传入只含虚构单人正脸的短视频来覆盖采样路径。studio-live 用全新浏览器验证两个 Google 入口与 API 状态，只验证跳转，不会登录。TEST_FIXED_SAMPLE=yes 时额外消耗一次公开示例用量。98 例是开发回归集，不能表示陌生家庭的准确率。
+
+一次部署完成并通过域名实测后，运行 `node cloud/rollover.mjs`（预览）或 `node cloud/rollover.mjs --site`（官网），在本机 dist 下记录已验证的入口脚本、样式和 Web Worker。下次构建会额外带上这组文件，让发布切换时仍拿到旧 HTML 的浏览器也能加载。切换构建机时需带上对应 verified 清单。不要在部署验证前更新清单。
 
 先部署 cloud/wrangler.jsonc 验证独立预览、AI 与档案 API，再部署 cloud/wrangler.site.jsonc。部署时保留已有环境变量。第二个 Worker 仅接管 www 首页、/studio 和 /studio/*。原 /login、/dashboard、英文页等仍交给原站。要单独恢复首页，从第二个配置移除根路由并重新部署，工作室仍可用。要回退代码，恢复对应 Worker 的历史版本并核对路由，保留原始资料与备份。数据库无需为本次变更迁移。

@@ -1,4 +1,5 @@
 import {build,loadEnv} from 'vite'
+import {retainVerified} from './rollover.mjs'
 import react from '@vitejs/plugin-react'
 import {resolve} from 'node:path'
 import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises'
@@ -23,6 +24,8 @@ await build({
   define:{'import.meta.env.VITE_STUDIO_STANDALONE':'"1"','import.meta.env.VITE_MEMORY_ORIGIN':apiOrigin},
   build:{outDir,emptyOutDir:true,sourcemap:false}
 })
+// Repeated test builds must never replace the last known live asset set.
+await retainVerified(outDir,site)
 // Only the semantic and face models ship. Voice experiments never enter a site build.
 await mkdir(outDir+'/cpu-v1',{recursive:true})
 for(const name of ['ort.wasm.min.mjs','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm',
