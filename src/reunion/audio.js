@@ -29,18 +29,18 @@ export async function call(route,body,signal){
   if(!res.ok||res.headers.get('content-type')?.includes('text/html'))throw Error('未能连接本机服务')
   return route==='tts'?res.arrayBuffer():res.json()
 }
-export function wave(frames,hz) {
+export function wave(frames,hz,outputRate=16000) {
   const all=new Float32Array(frames.reduce((n,f)=>n+f.length,0))
   let pos=0
   for(const f of frames){all.set(f,pos);pos+=f.length}
-  const count=Math.floor(pos*16000/hz)
+  const count=Math.floor(pos*outputRate/hz)
   const buf=new ArrayBuffer(44+count*2), view=new DataView(buf)
   for(const [i,s] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])
     for(let j=0;j<s.length;j++)view.setUint8(i+j,s.charCodeAt(j))
-  for(const [i,v] of [[4,36+count*2],[16,16],[24,16000],[28,32000],[40,count*2]])view.setUint32(i,v,true)
+  for(const [i,v] of [[4,36+count*2],[16,16],[24,outputRate],[28,outputRate*2],[40,count*2]])view.setUint32(i,v,true)
   for(const [i,v] of [[20,1],[22,1],[32,2],[34,16]])view.setUint16(i,v,true)
   for(let j=0;j<count;j++){
-    const a=Math.floor(j*hz/16000),b=Math.max(a+1,Math.floor((j+1)*hz/16000))
+    const a=Math.floor(j*hz/outputRate),b=Math.max(a+1,Math.floor((j+1)*hz/outputRate))
     let v=0
     for(let k=a;k<b;k++)v+=all[k]
     view.setInt16(44+j*2,Math.max(-1,Math.min(1,v/(b-a)))*32767,true)

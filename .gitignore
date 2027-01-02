@@ -89,3 +89,5 @@ __pycache__/
 .wrangler/
 .dev.vars*
 *.usoul
+public/cpu-v1/
+tools/encoder/node_modules/

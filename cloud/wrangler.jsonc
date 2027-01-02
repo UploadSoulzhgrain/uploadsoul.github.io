@@ -4,6 +4,7 @@
   "main": "worker.mjs",
   "compatibility_date": "2026-06-01",
   "workers_dev": true,
+  "ai":{"binding":"AI"},
   "preview_urls": false,
   "observability": { "enabled": false },
   "assets": {

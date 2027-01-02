@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {Maximize2,Pause,Play,X} from 'lucide-react'
 
-const root=import.meta.env.VITE_STUDIO_STANDALONE==='1'?'/film':
+const root=import.meta.env.VITE_STUDIO_STANDALONE==='1'?import.meta.env.BASE_URL+'film':
   import.meta.env.DEV&&window.location.port==='5814'?'/dist/home-film':'https://uploadsoul-memory.kingsleyzhang2011.workers.dev/film'
 const cover=root+'/meeting-cover.webp'
 const compact=root+'/meeting-540.mp4'

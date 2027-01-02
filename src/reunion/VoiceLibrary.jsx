@@ -1,6 +1,7 @@
 import React,{useState,useRef,useEffect} from 'react'
 import {Mic,Square,Upload,Check,Trash2} from 'lucide-react'
 import {toMedia,transcribe} from './attachments'
+import VoiceCutter,{Opening} from './VoiceCutter.jsx'
 import {newId} from './personas'
 
 export function RecordClip({onFile,toast,disabled,limit=30}){
@@ -99,14 +100,20 @@ export default function VoiceLibrary({data,update,toast,connected}){
   }
   return <div className="us-voice-bank">
     <h3>声音素材</h3>
-    <p className="us-hint">保存一段本人独说的清晰录音。可录 30 秒，或上传 24 MB 以内的文件。选中的原声供日后核对，当前通话使用合成音色。</p>
+    <p className="us-hint">保存一段本人独说的清晰录音。可录 30 秒，或上传 24 MB 以内的文件。可选择一段原声在见面时播放。原声参考不会自动克隆。</p>
     <div className="us-row">
       <label className="us-file"><Upload size={16}/>上传录音<input type="file" accept="audio/*" disabled={busy} onChange={e=>{append(e.target.files[0]);e.target.value=''}}/></label>
       {!connected&&<RecordClip disabled={busy} onFile={append} toast={toast}/>}
     </div>
+    {!connected&&<VoiceCutter toast={toast} add={clip=>update({voices:[clip,...voices],reference:reference||clip.id})}/>}
     {voices.map(v=><article className="us-memo" key={v.id}>
       <small>{v.name}</small>
       <audio controls preload="metadata" src={v.url}/>
+      <Opening clip={v} connected={connected} set={words=>{
+        update({voices:voices.map(item=>words&&item.id===v.id?{...item,playOnOpening:true,verifiedLine:words}:
+          item.playOnOpening?{...item,playOnOpening:false}:item)})
+        toast(words?'将播放这段开场原声':'已停用原声开场')
+      }}/>
       {v.transcript&&<><p>{v.transcript}</p><small>估计每分钟 {v.speed} 个汉字，含停顿。核对听写后再参考语速。</small></>}
       {!connected&&<div className="us-row">{!v.transcript?
         <button disabled={analyzing} onClick={()=>analyze(v)}>{analyzing?'正在听写…':'听写并估算语速'}</button>:

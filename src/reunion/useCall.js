@@ -1,15 +1,17 @@
 import {useEffect,useRef,useState} from 'react'
 import {call,listen,play,deviceVoice,playLocalVoice} from './audio.js'
-import {contextFor,greeting,reply,suggestMemory,preferLocalReply} from './mind.js'
+import {utterance} from './inference.js'
+import {decide} from '../engine/decision.js'
+import {contextFor,greeting,suggestMemory,preferLocalReply} from './mind.js'
 
-export function useCall({profile,memories,suggest,health,toast}){
+export function useCall({profile,memories,suggest,health,toast,device,voices,assist,transcribeCloud,narration}){
   const [connected,setConnected]=useState(false), [mic,setMic]=useState(false)
   const [phase,setPhase]=useState('idle'),[messages,setMessages]=useState([])
   const [muted,setMuted]=useState(false),[level,setLevel]=useState(0)
   const [emotion,setEmotion]=useState('warm'),[seconds,setSeconds]=useState(0)
   const [caption,setCaption]=useState(''),[keyboard,setKeyboard]=useState(false)
   const engine=useRef({turn:null,ctx:null,muted:false,open:false,token:0,phase:'idle',history:[]}).current
-  Object.assign(engine,{profile,memories,suggest,health,toast})
+  Object.assign(engine,{profile,memories,suggest,health,toast,device,voices,assist,transcribeCloud,narration})
   useEffect(()=>{
     if(!health.llm||engine.open)return
     const preload=new AbortController()
@@ -49,7 +51,15 @@ export function useCall({profile,memories,suggest,health,toast}){
     setCaption(text)
     state('loading')
     let buffer
-    if(engine.health.tts && engine.ctx){
+    const clip=engine.voices?.find(v=>v.playOnOpening===true&&answer.opening&&v.verifiedLine===text)
+    if(clip&&engine.ctx){
+      try{
+        const raw=Uint8Array.from(atob(clip.url.split(',')[1]),ch=>ch.charCodeAt(0))
+        buffer=await engine.ctx.decodeAudioData(raw.buffer)
+        answer={...answer,method:'本人原声回放'}
+        setCaption('原声 · '+text)
+      }catch{if(!signal.aborted)engine.toast('这段录音无法播放，已显示字幕')}
+    }else if(engine.health.tts && engine.ctx){
       try{
         const raw=await call('tts',{text,speaker:engine.profile.speaker,rate:engine.profile.rate,emotion},signal)
         if(!signal.aborted)buffer=await engine.ctx.decodeAudioData(raw)
@@ -60,7 +70,7 @@ export function useCall({profile,memories,suggest,health,toast}){
     if(!buffer){
       setKeyboard(true)
       const voice=deviceVoice()
-      if(voice&&!engine.muted){
+      if(!clip&&engine.narration&&voice&&!engine.muted){
         state('speaking')
         engine.systemVoice=true
         await playLocalVoice(voice,text,engine.profile.rate,signal)
@@ -95,10 +105,26 @@ export function useCall({profile,memories,suggest,health,toast}){
     const idea=suggestMemory(text)
     if(idea)engine.suggest(idea)
     state('thinking');setCaption(text);setEmotion('thoughtful')
-    const fallback=reply(text,profile,memories,history)
+    let recall
+    if(engine.device&&profile.learnOnDevice===true){
+      try{recall=await engine.device.search(memories,text)}
+      catch{if(!signal.aborted)engine.toast('本机语义检索暂不可用，已切回原文匹配')}
+    }
+    if(signal.aborted)return
+    const fallback=decide(text,profile,memories,history,recall)
     let answer=fallback
     // Exact quotes, missing biography, requests for silence and identity are guarded locally.
-    if(engine.health.llm&&!preferLocalReply(text,fallback)){
+    const eligible=!fallback.sources.length&&!preferLocalReply(text,fallback)
+    const brief=engine.assist&&eligible?utterance(text,profile,memories,history):null
+    if(brief){
+      try{
+        const result=await engine.assist('express',brief,signal)
+        if(!signal.aborted&&result.text&&!/我记得|我以前|那年我|小时候我|我们曾经|我曾经|我家里|我当年|我刚刚|我刚才/.test(result.text)&&
+          !(/不追问|少问/.test(brief.style)&&/[?？]/.test(result.text))){
+          answer={text:result.text,emotion:fallback.emotion,method:'云端接话',sources:[]}
+        }
+      }catch(e){if(!signal.aborted)engine.toast(e.message+'，已切回本机')}
+    }else if(engine.health.llm&&eligible){
       try{
         const result=await call('chat',{profile,memories:contextFor(text,memories),messages:history.slice(-6),text},
           AbortSignal.any([signal,AbortSignal.timeout(11500)]))
@@ -116,7 +142,7 @@ export function useCall({profile,memories,suggest,health,toast}){
   }
   async function enableMic(){
     const token=++engine.token
-    if(!engine.health.asr||!engine.ctx){setKeyboard(true);engine.toast('本地听写未启动，请用文字交流');return}
+    if((!engine.health.asr&&!engine.transcribeCloud)||!engine.ctx){setKeyboard(true);engine.toast('本地听写未启动，请用文字交流');return}
     try{
       const cleanup=await listen(engine.ctx,{
         output:()=>engine.phase==='speaking'&&!engine.muted,
@@ -130,12 +156,12 @@ export function useCall({profile,memories,suggest,health,toast}){
           const signal=prepare()
           state('recognizing')
           try{
-            const result=await call('asr',data,signal)
+            const result=engine.transcribeCloud?await engine.transcribeCloud('listen',data,signal):await call('asr',data,signal)
             if(signal.aborted||token!==engine.token)return
             if(result.text?.trim())send(result.text)
             else state('ready')
-          }catch{
-            if(!signal.aborted){engine.toast('没听清，可以再说一次或打字');state('ready')}
+          }catch(e){
+            if(!signal.aborted){engine.toast(engine.transcribeCloud?e.message+'，请用文字继续':'没听清，可以再说一次或打字');state('ready')}
           }
         }
       })
@@ -150,7 +176,8 @@ export function useCall({profile,memories,suggest,health,toast}){
     init()
     if(useMic)enableMic()
     else setKeyboard(true)
-    speak(greeting(engine.profile,engine.memories),prepare())
+    const opening=engine.voices?.find(v=>v.playOnOpening===true&&v.verifiedLine)
+    speak(opening?{opening:true,text:opening.verifiedLine,emotion:'warm',sources:[]}:greeting(engine.profile,engine.memories),prepare())
   }
   function end(){
     engine.open=false;disableMic();stop();clearInterval(engine.timer)

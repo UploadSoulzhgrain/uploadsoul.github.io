@@ -1,3 +1,4 @@
+import {inference} from './inference.mjs'
 const MiB = 1024 * 1024
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/
 const origins = new Set(['https://www.uploadsoul.com', 'https://uploadsoul.com',
@@ -86,6 +87,9 @@ async function handle(request, env, path) {
     return env.DB && env.VAULT && env.SUPABASE_PUBLISHABLE_KEY
       ? json({service:'uploadsoul-memory',version:1}) : fail(503)
   }
+  if(['/v1/express','/v1/listen','/v1/sample'].includes(path)){
+    return inference(request,env,path,identify,allowance)
+  }
   const [,slot] = path.match(/^\/v1\/archives(?:\/([0-9a-f-]+))?$/) || []
   if (path !== '/v1/archives' && !uuid.test(slot)) return fail(404)
   const owner = await identify(request,env)
@@ -133,7 +137,7 @@ export default {
     h.set('Vary','Origin')
     if (origin) {
       h.set('Access-Control-Allow-Origin',origin)
-      h.set('Access-Control-Allow-Methods','GET, PUT, DELETE, OPTIONS')
+      h.set('Access-Control-Allow-Methods','GET, POST, PUT, DELETE, OPTIONS')
       h.set('Access-Control-Allow-Headers','Authorization, Content-Type, If-Match, If-None-Match')
       h.set('Access-Control-Max-Age','600')
     }

@@ -6,6 +6,7 @@ import {initReactI18next} from 'react-i18next'
 import {AuthProvider,useAuth} from '../../src/contexts/AuthContext'
 import '../../src/index.css'
 import Studio from '../../src/reunion/Studio'
+import {Menu} from 'lucide-react'
 import Logo from '../../src/components/common/Logo'
 import {HelmetProvider} from 'react-helmet-async'
 import zh from '../../src/i18n/locales/zh-CN/translation.json'
@@ -17,14 +18,23 @@ import RegisterPage from '../../src/pages/RegisterPage'
 i18n.use(initReactI18next).init({lng:'zh-CN',resources:{'zh-CN':{translation:zh},en:{translation:en}}})
 export function Home(){
   const {user}=useAuth()
+  const [opened,setOpened]=React.useState(false)
+  const outside='https://www.uploadsoul.com'
   return <HelmetProvider>
-    <header style={{background:'#0a0a10',padding:'16px 6vw',display:'flex',alignItems:'center',justifyContent:'space-between',color:'#efdfc1'}}>
-      <Link to="/"><Logo size="sm"/></Link>
-      <nav style={{display:'flex',gap:'22px',fontSize:14}}>
-        <Link to="/studio">我的分身</Link>
-        {!user&&<Link to="/login">登录</Link>}
+    <div className="soul-centered"><header>
+      <a className="logo" href="/"><Logo size="md"/></a>
+      <nav className={opened?'open':''} id="home-menu" onClick={()=>setOpened(false)}>
+        <Link to="/studio/">我的数字分身</Link>
+        <a href={outside+'/companion'}>情感陪伴</a><a href={outside+'/virtual-pet'}>虚拟宠物</a>
+        <a href={outside+'/virtual-love'}>虚拟恋人</a><a href={outside+'/digital-immortality'}>数字永生</a>
+        <a href={outside+'/digital-rebirth'}>数字重生</a><a href="#explore">留痕 ﹀</a>
       </nav>
-    </header>
+      <div className="user">
+        <a href={outside+'/en/'}>EN</a>
+        {user?<a className="sign" href={outside+'/dashboard'}>我的账号</a>:<a className="sign" href={outside+'/login'}>登录 / 注册</a>}
+        <button type="button" id="menu" aria-label="导航" aria-expanded={opened} aria-controls="home-menu" onClick={()=>setOpened(!opened)}><Menu size={23}/></button>
+      </div>
+    </header></div>
     <HomePage/>
   </HelmetProvider>
 }
@@ -35,6 +45,7 @@ export function Account({register=false}){
 }
 createRoot(document.getElementById('root')).render(<BrowserRouter><AuthProvider><Routes>
   <Route path="/" element={<Home/>}/>
+  <Route path="/studio/home" element={<Home/>}/>
   <Route path="/login" element={<Account/>}/>
   <Route path="/studio/login" element={<Account/>}/>
   <Route path="/register" element={<Account register/>}/>

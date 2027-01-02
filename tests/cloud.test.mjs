@@ -7,6 +7,17 @@ import {createPersona, newId} from '../src/reunion/personas.js'
 import {greeting,contextFor} from '../src/reunion/mind.js'
 import worker from '../cloud/worker.mjs'
 
+test('production studio preflights allow JSON inference and reject unrelated origins',async()=>{
+  const check=origin=>worker.fetch(new Request('https://engine.test/v1/express',{method:'OPTIONS',
+    headers:{origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'}}),{})
+  const res=await check('https://www.uploadsoul.com')
+  assert.equal(res.status,204)
+  assert.match(res.headers.get('access-control-allow-methods'),/POST/)
+  assert.match(res.headers.get('access-control-allow-headers'),/Authorization/)
+  assert.equal(res.headers.get('access-control-allow-origin'),'https://www.uploadsoul.com')
+  assert.equal((await check('https://unrelated.invalid')).status,403)
+})
+
 function database(){
   const sql=new DatabaseSync(':memory:')
   sql.exec(readFileSync(new URL('../cloud/migrations/0001_initial.sql',import.meta.url),'utf8'))

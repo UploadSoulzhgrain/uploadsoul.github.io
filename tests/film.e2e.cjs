@@ -12,6 +12,15 @@ const base=process.env.STUDIO_PREVIEW||'https://uploadsoul-memory.kingsleyzhang2
       await p.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort())
       p.setDefaultTimeout(13000)
       await p.goto(base+'/',{waitUntil:'domcontentloaded'})
+      await p.locator('.soul-centered .hero').waitFor()
+      await p.waitForLoadState('load')
+      await p.locator('.soul-centered .hero').evaluate(async el=>{
+        const image=new Image()
+        image.src=getComputedStyle(el,'::before').backgroundImage.split('"')[1]
+        await image.decode()
+        await new Promise(requestAnimationFrame)
+      })
+      if(process.env.FILM_CHECK)await p.screenshot({path:'dist/film-review/hero-'+width+'.jpg',quality:90})
       const clip=p.locator('.soul-screen video')
       await clip.scrollIntoViewIfNeeded()
       if(width===320){

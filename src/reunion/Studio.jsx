@@ -1,18 +1,21 @@
 import React,{useState,useRef,useEffect} from 'react'
 import {Link,useLocation,useNavigate} from 'react-router-dom'
-import {ArrowLeft,ArrowRight,AudioLines,BookOpen,Check,ChevronRight,Image as Photo,Plus,Trash2,UserRound,Video,Upload,Cloud,Heart,HardDrive,Download} from 'lucide-react'
+import {ArrowLeft,ArrowRight,MessagesSquare,AudioLines,BookOpen,Check,ChevronRight,Image as Photo,Plus,Trash2,UserRound,Video,Upload,Cloud,Heart,HardDrive,Download} from 'lucide-react'
 import {useAuth} from '../contexts/AuthContext'
 import {useLocalizedNavigate} from '../hooks/useLocalizedNavigate'
 import Logo from '../components/common/Logo'
 import CloudDialog from './CloudDialog'
 import ArchiveDialog from './ArchiveDialog'
 import Reunion,{Settings,MemoryPanel} from './Reunion'
-import {entryKey,newId,personaTypes,createPersona,describe,normalizePersona,readRemoteProfile} from './personas'
+import {entryKey,newId,personaTypes,createPersona,describe,normalizePersona} from './personas'
 import {listPeople,load,putPerson,download,readRecord} from './storage'
+import {legacy} from './legacy.js'
 import {readBackup} from './attachments'
 import './studio.css'
+import {Learning,LearningDemo} from './Learning.jsx'
+import {useDevice} from './useDevice.js'
 
-const panes=[['memory','记忆',BookOpen],['looks','形象',Photo],['voice','声音与个性',AudioLines]]
+const panes=[['memory','记忆',BookOpen],['looks','形象',Photo],['voice','声音与个性',AudioLines],['learn','试聊',MessagesSquare]]
 const archive=data=>download({...data,format:'UploadSoul persona v2'})
 
 function Identity({initial,submit,disabled}){
@@ -64,12 +67,14 @@ function StudioSession({owner,session,query,home,onHome}){
   const params=new URLSearchParams(query)
   const [people,setPeople]=useState([]),[id,setId]=useState(null),[data,setData]=useState(null)
   const [view,setView]=useState('loading'),[tab,setTab]=useState('memory')
+  const [oldList,setOldList]=useState(null)
   const [old,setOld]=useState(false),[busy,setBusy]=useState(false)
   const [health,setHealth]=useState({}),[error,setError]=useState(''),[message,setMessage]=useState('')
   const [pending,setPending]=useState('')
   const [saving,setSaving]=useState(false)
   const [backup,setBackup]=useState(null),[cloud,setCloud]=useState(false)
   const {signOut}=useAuth()
+  const device=useDevice(id)
   const last=useRef(null),version=useRef(0),hide=useRef(null),editor=useRef(null),commit=useRef(Promise.resolve())
   const kind=params.get('new')||params.get('persona_type')
   const remote=params.get('profile_id')
@@ -99,7 +104,7 @@ function StudioSession({owner,session,query,home,onHome}){
         if(!owner||!session?.access_token){if(live)setView('login');return}
         const key='old-'+remote
         const local=await readRecord(owner,key)
-        const source=local?.data||await readRemoteProfile(remote,session)
+        const source=local?.data||await legacy(session).importProfile(remote)
         if(!live)return
         const clock=local?local.clock:await putPerson(owner,key,source,{createOnly:true})
         if(!live)return
@@ -162,7 +167,7 @@ function StudioSession({owner,session,query,home,onHome}){
   const info=data?describe(data):null
   const selected=data?.photos.find(p=>p.id===data.age)
   const warning=error&&<div role="alert" className="studio-error">{error}{data&&<button onClick={()=>archive(data)}>导出备份</button>}</div>
-  if(view==='room'&&data)return <>{warning}<Reunion key={id} data={data} setData={setData} health={health} home={home} back={directory}/></>
+  if(view==='room'&&data)return <>{warning}<Reunion key={id} account={session} device={device} data={data} setData={setData} health={health} home={home} back={directory}/></>
   const collecting=view==='collect'
   return <div className="us-app studio">
     <div className="studio-top">
@@ -191,6 +196,19 @@ function StudioSession({owner,session,query,home,onHome}){
               <button title={session.user.email||'当前账号'} onClick={async()=>{const {error}=await signOut();if(error)toast('退出失败，请重试')}}>退出账号</button></>:
               <Link to={login} state={{from:{pathname:l('/studio/')}}}><Cloud size={16}/>登录后可加密同步</Link>}
           </div>}
+          {(view==='create'||view==='list')&&<Link className="learn-link" to="/studio/?learn=1">
+            <MessagesSquare size={18}/>先试聊，看看分身怎么学会新说法 <ChevronRight size={16}/></Link>}
+          {(view==='create'||view==='list')&&owner&&<details className="cut-box" style={{marginBottom:20}}>
+            <summary>从原网站导入分身</summary>
+            <small>只读原账号的身份信息和记忆原文，所有记忆先存为待确认。原照片、音色和视频不移动。</small>
+            {oldList===null?<button className="us-outline" disabled={busy} onClick={async()=>{
+              setBusy(true)
+              try{setOldList(await legacy(session).profiles())}catch(e){toast(e.message)}finally{setBusy(false)}
+            }}>{busy?'读取中…':'查看我的旧档案'}</button>:oldList.length===0?<p>这个账号没有可见的旧档案。</p>:oldList.map(item=>
+              <Link key={item.id} className="learn-link" to={'/studio/?profile_id='+item.id}>
+                {item.display_name||'未命名'} · {people.some(p=>p.id==='old-'+item.id)?'打开本机副本':'导入本机'} <ChevronRight size={14}/>
+              </Link>)}
+          </details>}
           {view==='list'&&<Directory people={people} add={()=>setView('create')} open={open} remove={remove}
             backup={async key=>setBackup({person:await load(entryKey(owner,key))})}/>}
           {view==='create'&&<Identity initial={kind} submit={create} disabled={busy}/>}
@@ -213,7 +231,8 @@ function StudioSession({owner,session,query,home,onHome}){
             <div hidden={tab!=='memory'}>
               <MemoryPanel list={data.memories} personType={data.type} change={memories=>update({memories})} toast={toast} health={health}/>
             </div>
-            {tab!=='memory'&&<Settings key={tab} section={tab} data={data} update={update} toast={toast} health={health}/>}
+            {tab==='learn'&&<Learning data={data} update={update} device={device}/>}
+            {['voice','looks'].includes(tab)&&<Settings key={tab} section={tab} data={data} update={update} toast={toast} health={health}/>}
           </>}
           {message&&<p className="studio-note" role="status">{message}</p>}
         </div>
@@ -235,6 +254,7 @@ export default function Studio(){
   const location=useLocation(),navigate=useNavigate()
   const {l}=useLocalizedNavigate()
   const home=l('/')
+  if(new URLSearchParams(location.search).get('learn')==='1')return <LearningDemo/>
   return <StudioSession key={(user?.id||'local')+location.search} owner={user?.id} session={session}
     query={location.search} home={home} onHome={()=>import.meta.env.BASE_URL==='/studio/'?window.location.assign(home):navigate(home)}/>
 }

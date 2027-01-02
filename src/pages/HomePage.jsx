@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Feather, Play, Sparkles } from 'lucide-react';
+import { BookOpen, ChevronRight, CirclePlay, AudioLines } from 'lucide-react';
 import './homepage-refined.css';
 import HomeFilm from './HomeFilm';
 import { useTranslation } from 'react-i18next';
@@ -118,7 +118,7 @@ const HomePage = () => {
         </svg>
       ),
       link: '/shop',
-      image: '/assets/cloud_snowy_estate.png'
+      image: import.meta.env.BASE_URL+'assets/cloud_snowy_estate.png'
     }
   ];
 
@@ -128,24 +128,32 @@ const HomePage = () => {
         <title>UploadSoul 传灵 - AI数字情感陪伴平台 | 首页</title>
         <meta name="description" content="为自己或珍爱的人保存照片、声音和故事，创建可交流的数字分身。" />
       </Helmet>
-      <section className="soul-hero" aria-labelledby="soul-label">
+      <div className="soul-centered">
+      <section className="hero" aria-labelledby="soul-label" style={{'--home-coast':"url('"+import.meta.env.BASE_URL+"reunion/coast.png')"}}>
         <div className="soul-copy">
           <h1 id="soul-label">UploadSoul <span>传灵</span></h1>
-          <p className="soul-line">{zh?'用照片、声音和故事，留下一个能对话的数字分身。':'Create a digital likeness from photos, voices and memories. Talk together again.'}</p>
-          <div className="soul-actions">
-            <Link className="soul-main" to={preview?'/studio':l('/studio')}><Sparkles size={19}/>{zh?'开启数字分身':'Get started'}</Link>
-            <button type="button" onClick={()=>dialog.current.showModal()}><span><Play size={14} fill="currentColor"/></span>{zh?'观看短片':'Watch the film'}</button>
+          <blockquote>{t('home.hero.founderQuote')}</blockquote>
+          <div className="by">{t('home.hero.founderLabel')}</div>
+          <div className="actions">
+            <Link className="soul-main" to={preview?'/studio/':l('/studio')}><AudioLines size={19}/>{zh?'创建数字分身':'Get started'}</Link>
+            <button type="button" onClick={()=>dialog.current.showModal()}><CirclePlay size={20}/>{zh?'观看短片':'Watch film'}</button>
           </div>
-          <div className="soul-stories">
-            <Link to={href('/our-stories')}><BookOpen size={16}/>{t('home.features.warmStories.title')}</Link>
-            <Link to={href('/founder-column')}><Feather size={16}/>{t('home.features.founderColumn.title')}</Link>
+          <div className="letters">
+            <a className="scroll" href={href('/our-stories')}><span><BookOpen size={18}/>{t('home.features.warmStories.title')}</span></a>
+            <a className="mail" href={href('/founder-column')}><i>U</i><span>{t('home.features.founderColumn.title')}</span></a>
           </div>
-          <div className="soul-caption"><blockquote>{t('home.hero.founderQuote')}</blockquote><small>{t('home.hero.founderLabel')}</small></div>
+          <a className="more" href={href('/about')}><b/>{zh?'融资与合作　·　了解传灵':'About UploadSoul'} <ChevronRight size={14}/></a>
         </div>
-        <HomeFilm zh={zh} dialog={dialog}/>
       </section>
+      <section className="soul-movie">
+        <h2>{zh?'数字重生故事':'Meeting again'}</h2>
+        <p>{zh?'创始人与父亲的一次重逢　·　概念短片':'A moment between father and son · Concept film'}</p>
+        <HomeFilm zh={zh} dialog={dialog}/>
+        <Link to={(preview?'/studio/':l('/studio'))+'?learn=1'}>{zh?'试聊两个分身，看看记忆如何改变回答':'Try the memory demo'} <ChevronRight size={16}/></Link>
+      </section>
+      </div>
       {/* 功能区 - 极简卡片 */}
-      <section className="py-24 px-4">
+      <section id="explore" className="py-24 px-4">
         <div className="max-w-6xl mx-auto">
           {/* 标题 */}
           <div className="text-center mb-16">
@@ -164,7 +172,7 @@ const HomePage = () => {
                 {/* Image Background Layer */}
                 <div className="absolute inset-0 z-0">
                   <img
-                    src={feature.image}
+                    src={feature.image} loading="lazy" referrerPolicy="no-referrer"
                     alt=""
                     className="w-full h-full object-cover opacity-[0.08] blur-[1px] transition-all duration-700 group-hover:scale-110 group-hover:opacity-[0.15]"
                   />

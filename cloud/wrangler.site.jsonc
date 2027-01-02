@@ -9,6 +9,7 @@
     "not_found_handling":"single-page-application"
   },
   "routes":[
+    {"pattern":"https://www.uploadsoul.com/","zone_name":"uploadsoul.com"},
     {"pattern":"https://www.uploadsoul.com/studio","zone_name":"uploadsoul.com"},
     {"pattern":"https://www.uploadsoul.com/studio/*","zone_name":"uploadsoul.com"}
   ]

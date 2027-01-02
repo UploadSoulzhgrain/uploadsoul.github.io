@@ -37,6 +37,9 @@ export function readBackup(data){
     !Array.isArray(data.memories)||!data.memories.every(m=>m&&typeof m.text==='string'&&typeof m.id==='string'&&
       typeof (m.origin??'')==='string'&&m.text.length<=3000&&typeof m.confirmed==='boolean'&&kinds.includes(m.kind)&&
       (m.cue===undefined||typeof m.cue==='string'&&m.cue.length<=400)&&
+      (m.narrator===undefined||typeof m.narrator==='string'&&m.narrator.length<=24)&&
+      (m.eventDate===undefined||typeof m.eventDate==='string'&&m.eventDate.length<=10)&&
+      (!m.previous||(typeof m.previous.text==='string'&&m.previous.text.length<=100))&&
       (!m.asset||mediaSource(m.asset.url)))||
     !data.photos.every(m=>typeof m?.src==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(m.src)&&typeof m.name==='string'&&
       (!m.original||(mediaSource(m.original)&&m.original.startsWith('data:image/')))&&
@@ -45,6 +48,8 @@ export function readBackup(data){
       m.points.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)))))throw Error('无效的备份')
   if(data.voices!==undefined&&(!Array.isArray(data.voices)||!data.voices.every(v=>typeof v?.id==='string'&&
     typeof v.name==='string'&&mediaSource(v.url)&&v.url.startsWith('data:audio/')&&
+    (v.verifiedLine===undefined||typeof v.verifiedLine==='string'&&v.verifiedLine.length<=100)&&
+    (v.playOnOpening===undefined||typeof v.playOnOpening==='boolean')&&
     (v.transcript===undefined||typeof v.transcript==='string'&&Number.isFinite(v.speed)))))throw Error('无效的声音资料')
   if(typeof (data.profile.relationship??'')!=='string'||(data.type!==undefined&&typeof data.type!=='string'))throw Error('无效的关系')
   const p=data.profile

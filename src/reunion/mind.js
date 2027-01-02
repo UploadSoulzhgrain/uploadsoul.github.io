@@ -1,6 +1,6 @@
 // Offline, deterministic fallback. Never turn the character's own words into evidence.
 const transcript = /(?:^|[\s，。！？])(?:assistant|system|AI|数字人|分身|模型|助手|机器人|用户|对话记忆)\s*[:：]/iu
-const question = /[?？]|(?:吗|呢|么|不对|是不是|对不对)[呀啊吧啦]*[。！!]*$|还记得|你记得|记不记得|怎么|什么|哪[里儿天年个位次种]|谁|几岁|为什么|能不能|有没有|好不好|该不该|要不要|会不会/u
+const question = /[?？]|(?:吗|呢|么|不对|是不是|对不对)[呀啊吧啦]*[。！!]*$|还记得|你记得|记不记得|几几年|哪一年|几月|几号|几点|多少岁|怎么|什么|哪[里儿天年个位次种]|谁|几岁|为什么|能不能|有没有|好不好|该不该|要不要|会不会/u
 const styleHint = /口头禅|口音|讲话习惯|语速|语气|说话(?:时|总|很|喜欢|爱|慢|快|简|温|不)|常(?:常)?说|总(?:是)?说|习惯说|喜欢说|爱说|经常说|总爱说|(?:总|常|喜欢|习惯|以后|平时).{0,4}(?:喊我|叫我)|以后就?叫我/u
 const past = /小时候|那一?[年天次会]|当年|过去|以前|从前|当时|曾经|生前|在世|记得|小的?时候|从小|童年|老家|[12]\d{3}年/u
 const family = /爸爸|父亲|爸[，,]|我爸|妈妈|母亲|我妈|爷爷|奶奶|姥姥|姥爷|外婆|外公|家里人|你[带教给陪帮送]|咱(?:俩|们)/u
@@ -9,6 +9,7 @@ const update = /我(?:刚|又|已经|正|要|打算|准备|计划|搬|换|开始
 const difficult = /难过|不开心|不高兴|不太好|不好受|失落|低落|担心|害怕|难受|烦心|焦虑|委屈|孤独|寂寞|想哭|去世|生病|住院|离世|过世|分手|失业|失眠|糟糕|心烦|伤心|没考上|没通过|失败/u
 const joyful = /高兴|开心|快乐|太好了|好消息|好棒|考上|通过了|成功|录取|升职|得奖|毕业|哈哈|笑了/u
 const followUp = /^(?:那|嗯|好|好啊|好的|再|还|你)?(?:后来呢?|然后呢?|还有呢?|接着(?:聊|说|讲)?|继续(?:聊|说|讲)?|说下去|多说点|再说说|上次说到哪了)[啊呀吧吗呢]?[，。！!？?]*$/u
+const listenOnly = /(?:听我|让我|等我)(?:先|把话)?说完|只想让你听|不要打断|别打断/u
 const stop = /别(?:再)?[说问提聊]|不要(?:再)?[说问提聊]|先不[说聊]|不想(?:再)?[说聊提]|换(?:个)?话题|不聊了|就到这|停一下|安静一会/u
 const clean = value => typeof value === 'string' ? value.trim() : ''
 
@@ -31,11 +32,11 @@ export function suggestMemory(text) {
   return null
 }
 
-function confirmed(memories) {
+export function confirmed(memories) {
   return (Array.isArray(memories) ? memories : []).filter(m =>
     m?.confirmed === true && m.id != null && ['recent', 'story', 'style'].includes(m.kind) &&
-    (!m.role || m.role === 'user') && clean(m.text) && !transcript.test(m.text)
-  ).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    (!m.role || m.role === 'user') && clean(m.text) && !transcript.test(m.text) && !transcript.test(m.cue||'')
+  ).sort((a, b) => (b.reviewedAt || b.createdAt || 0) - (a.reviewedAt || a.createdAt || 0))
 }
 
 // Local Chinese phrase matching. Remove conversational filler, never enrich the source.
@@ -144,6 +145,7 @@ const tired = /累了|好累|有点累|太累|辛苦/u
 const farewell = /晚安|去睡了|再见|回头聊/u
 
 export function preferLocalReply(input,answer){
+  if(answer.locked)return true
   return Boolean(answer.personalized)||hello.test(input)||identity.test(input)||nicknameQuery.test(input)||stop.test(input)||
     farewell.test(input)||followUp.test(input)||(!question.test(input)&&
       (miss.test(input)||difficult.test(input)||answer.emotion==='happy'||tired.test(input)))||
@@ -180,6 +182,13 @@ export function greeting(profile, memories) {
   return turn(call + '来啦。今天过得怎么样？', 'warm')
 }
 
+export function intent(input){
+  if(listenOnly.test(input)||stop.test(input)||/先别问|让我静|想静一静|想静一会|不想被问|只想静静|别追问/u.test(input))return 'pause'
+  if(identity.test(input)||nicknameQuery.test(input)||hello.test(input)||farewell.test(input))return 'fixed'
+  if(followUp.test(input))return 'continue'
+  return question.test(input)?'ask':'tell'
+}
+
 export function reply(text, profile, memories, messages = []) {
   const input = clean(text)
   const known = confirmed(memories)
@@ -190,7 +199,8 @@ export function reply(text, profile, memories, messages = []) {
   const continuing = followUp.test(input)
   const ask = question.test(input)
   const prefix = users.length < 2 ? call : ''
-  if (stop.test(input)) return turn('好，咱们先不说这个了。', 'calm')
+  if (listenOnly.test(input)) return {...turn('嗯，你说，我听着。','calm'),locked:true}
+  if (intent(input)==='pause') return {...turn('好，咱们先不说这个了。', 'calm'),locked:true}
   if (identity.test(input))
     return turn('我是' + (clean(profile?.name) || '家人') + '的 AI 数字分身。', 'calm')
   if (nicknameQuery.test(input)) return turn(call ? '我叫你'+call.slice(0,-1)+'。' : '你想让我怎么叫你？','warm')

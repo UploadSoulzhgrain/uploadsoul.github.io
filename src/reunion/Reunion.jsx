@@ -5,8 +5,11 @@ import { Video, PhoneOff, Mic, MicOff, Volume2, VolumeX, Paperclip, ArrowUp, Set
   MessageCircle, NotebookPen, Captions, CheckCircle2 } from 'lucide-react'
 import Portrait from './Portrait.jsx'
 import mid from './middle.json'
-import {personalize} from './mind.js'
+import {inferenceApi} from './inference.js'
+import {timeline} from '../engine/timeline.js'
+import {revise,undoRevision} from '../engine/decision.js'
 import { useCall } from './useCall.js'
+import {fitPortrait} from '../engine/portrait.js'
 import { call,deviceVoice } from './audio.js'
 import { toMedia, transcribe, readBackup } from './attachments.js'
 import { readStory, download } from './storage.js'
@@ -35,6 +38,7 @@ function MediaPreview({asset}){
     ...(tag==='img'?{alt:asset.name}:{controls:true,preload:'metadata'})})
 }
 export function MemoryPanel({list,change,toast,health,personType,connected}){
+  const [when,setWhen]=useState(''),[narrator,setNarrator]=useState('')
   const [topic,setTopic]=useState(''),[drafts,setDrafts]=useState(false)
   const [kind,setKind]=useState('story'),[txt,setTxt]=useState(''),[find,setFind]=useState('')
   const [id,setId]=useState(null), [origin,setOrigin]=useState('手动记录')
@@ -42,7 +46,7 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
   const box=useRef(), task=useRef()
   const [asset,setAsset]=useState(null),[working,setWorking]=useState(false)
   useEffect(()=>()=>task.current?.abort(),[])
-  function clear(){setTopic('');setTxt('');setId(null);setOrigin('手动记录');setAsset(null)}
+  function clear(){setWhen('');setNarrator('');setTopic('');setTxt('');setId(null);setOrigin('手动记录');setAsset(null)}
   async function attach(f){
     if(!f)return
     setWorking(true)
@@ -68,11 +72,14 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
     const variant=kind==='style'?{cue:was?.cue,opening:was?.opening}:{}
     const now=Date.now()
     const value={...variant,id:id||newId(),text:txt.trim(),kind,createdAt:was?.createdAt||now,confirmed:true,
-      origin,asset,reviewedAt:now,revision:(was?.revision||0)+1}
+      origin,asset,...(kind!=='style'&&when?{eventDate:when}:{}),
+      ...(narrator.trim()?{narrator:narrator.trim()}:{}),...(was?.source?{source:was.source}:{}),
+      reviewedAt:now,revision:(was?.revision||0)+1}
     if(list.some(m=>sameMemory(m,value)&&m.id!==id)){toast('已经有这条记忆了');return}
     change([value,...list.filter(m=>m.id!==id)])
     clear();setFind('');toast('已经记下，下次见面也可以聊起')
   }
+  const moments=React.useMemo(()=>timeline(list),[list])
   const pending=list.filter(m=>!m.confirmed).length
   const shown=list.filter(m=>(!drafts||!m.confirmed)&&(m.text.includes(find)||m.cue?.includes(find))).sort((a,b)=>Number(a.confirmed)-Number(b.confirmed))
   return <>
@@ -86,6 +93,11 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
       </div>}
       {topic&&<p className="us-prompt">{interview(personType,topic)}</p>}
       <textarea ref={box} rows={4} value={txt} maxLength={3000} onChange={e=>setTxt(e.target.value)} placeholder={{story:'记下一件小事，或粘贴一段聊天、日记…',recent:'这周发生了什么？',style:'习惯怎么称呼对方？常说哪句话？'}[kind]} aria-label="记忆内容"/>
+      <div className="us-fieldpair">
+        {kind!=='style'&&<label>发生时间（可空）<input aria-label="发生时间" value={when} placeholder="年、年-月或年-月-日" maxLength={10}
+          pattern="[12][0-9]{3}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?" onChange={e=>setWhen(e.target.value)}/></label>}
+        <label>讲述者（可空）<input aria-label="讲述者" value={narrator} placeholder="本人、家人或朋友" maxLength={24} onChange={e=>setNarrator(e.target.value)}/></label>
+      </div>
       <MediaPreview asset={asset}/>
       {asset?<button type="button" disabled={working} onClick={()=>{setAsset(null);setOrigin('手动记录')}}><X size={15}/>移除附件</button>:<label className="us-file"><Paperclip size={15}/>照片、录音或短视频<input disabled={working} type="file" accept="image/png,image/jpeg,image/webp,audio/*,video/*" onChange={e=>{attach(e.target.files[0]);e.target.value=''}}/></label>}
       {!connected&&!asset&&<RecordClip toast={toast} limit={120} disabled={working} onFile={attach}/>}
@@ -104,6 +116,13 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
       </div>
       {!id&&<small>支持 TXT、Markdown 和 LoomInk 单条记忆 ZIP</small>}
     </form>
+    {!!list.length&&<details className="cut-box"><summary>记忆时间线 · 只看已确认的事件</summary>
+      {moments.map(m=><article key={m.id} className="us-memo">
+        <small>{m.when?m.when+(m.exact?'':' 年 · 从原文提取'):'时间未注明'}　{m.kind==='recent'?'近况':'往事'} · {m.origin}</small>
+        <p>{m.text}</p>
+      </article>)}
+      {!moments.length&&<small>还没有已确认的往事或近况。</small>}
+    </details>}
     {!!list.length&&<div className="us-prompts us-review">
       <button aria-pressed={!drafts} onClick={()=>setDrafts(false)}>全部 {list.length}</button>
       <button aria-pressed={drafts} onClick={()=>setDrafts(true)}>待确认 {pending}</button>
@@ -113,12 +132,14 @@ export function MemoryPanel({list,change,toast,health,personType,connected}){
     {shown.length===0&&<p className="us-empty">{drafts&&!pending?'待确认资料已处理完':list.length?'没有找到相关记忆':'还没有记忆。可以从一件小事开始。'}</p>}
     {shown.map(m=><article key={m.id} className="us-memo">
       <small>{!m.confirmed&&<strong>待确认 · </strong>}{kinds[m.kind]} · {m.origin} · {new Date(m.createdAt).toLocaleDateString('zh-CN')}</small>
+      {(m.eventDate||m.narrator)&&<small>{m.eventDate&&'发生于 '+m.eventDate}　{m.narrator&&'讲述者 '+m.narrator}</small>}
       {m.cue&&<small>当我说「{m.cue}」</small>}{m.opening&&<small>见面第一句</small>}
       <p>{m.text}</p><MediaPreview asset={m.asset}/>
+      {m.confirmed&&m.kind==='style'&&m.previous&&<button onClick={()=>change(undoRevision(list,m.id))}>撤销上次纠正</button>}
       <div className="us-row">
         {!m.confirmed?<button onClick={()=>change(review(list,m.id,true))}><Check size={14}/>确认记住</button>:
           <button onClick={()=>{change(review(list,m.id,false));toast('已移回待确认。重新开始通话后不再使用。')}}>暂停使用</button>}
-        <button disabled={working} onClick={()=>{setId(m.id);setAsset(m.asset);setKind(m.kind);setTxt(m.text);setOrigin(m.origin);box.current.focus();box.current.scrollIntoView({block:'center'})}}><Pencil size={14}/>编辑</button>
+        <button disabled={working} onClick={()=>{setId(m.id);setWhen(m.eventDate||'');setNarrator(m.narrator||'');setAsset(m.asset);setKind(m.kind);setTxt(m.text);setOrigin(m.origin);box.current.focus();box.current.scrollIntoView({block:'center'})}}><Pencil size={14}/>编辑</button>
         {deleting===m.id?<><button className="us-red" onClick={()=>{change(list.filter(a=>a.id!==m.id));if(m.id===id)clear();setDeleting(null)}}>确定删除</button><button onClick={()=>setDeleting(null)}>取消</button></>:<Button label="删除这条记忆" onClick={()=>setDeleting(m.id)}><Trash2 size={15}/></Button>}
       </div>
     </article>)}
@@ -132,20 +153,40 @@ export function Settings({data,update,health,toast,connected,section='all'}){
   const [busy,setBusy]=useState(false),[title,setTitle]=useState('')
   const [remove,setRemove]=useState(null)
   const [restore,setRestore]=useState(null)
-  const upload=async (f,fromClip=false)=>{
+  const [animate,setAnimate]=useState(false)
+  const currentPhoto=data.photos.find(p=>p.id===selected)
+  const pending=useRef(0)
+  const latest=useRef(data.photos)
+  latest.current=data.photos
+  useEffect(()=>()=>{pending.current++},[])
+  async function convert(){
+    const task=++pending.current
+    setBusy(true)
+    try{
+      const next=await fitPortrait(currentPhoto.src,null,()=>pending.current===task)
+      if(pending.current!==task)return
+      update({photos:latest.current.map(x=>x.id===selected?{...x,...next}:x)})
+      toast('已生成动态形象，保留原照背景')
+    }catch{if(task===pending.current)toast('识别失败，已保留照片。请检查网络或换张单人正面照')}
+    finally{if(task===pending.current)setBusy(false)}
+  }
+  const upload=async (f,fromClip=false,movement=null)=>{
     if(!f)return
     if(f.size>13000000)return toast('请选择 13 MB 以内的单人照片')
+    const task=++pending.current
     setBusy(true)
     try{
       if(!['image/png','image/jpeg','image/webp'].includes(f.type))return toast('请选择 JPG、PNG 或 WebP 照片')
       const {url}=await toMedia(f)
-      const photo=health.portrait?{...await call('portrait',f),original:url,showOriginal:fromClip}:{src:url,static:true}
+      const photo=animate?await fitPortrait(url,movement,()=>task===pending.current):
+        health.portrait?{...await call('portrait',f),original:url,showOriginal:fromClip}:{src:url,static:true}
+      if(task!==pending.current)return
       const id=newId()
-      update({photos:[...data.photos,{...photo,id,name:title.trim()||'形象 '+(data.photos.length+1)}],age:id})
-      toast(photo.static?'已保存照片，暂用静态形象':'已生成本机形象，声音仍是示范音色');setTitle('')
+      update({photos:[...latest.current,{...photo,id,name:title.trim()||'形象 '+(latest.current.length+1)}],age:id})
+      toast(photo.static?'已保存照片，暂用静态形象':movement&&!photo.track?'已生成形象，连续单人画面不足，使用默认动作':'已生成动态形象');setTitle('')
       return true
-    }catch{toast('未识别到单人正脸，或本地模型不可用，请换一张正面照')}
-    finally{setBusy(false)}
+    }catch{if(task===pending.current)toast('请检查网络和正脸清晰度，或关闭动态形象后先保存照片')}
+    finally{if(task===pending.current)setBusy(false)}
   }
   return <>
     {all&&<><div className="us-fieldpair"><label>分身称呼<input maxLength={16} value={p.name} onChange={e=>modify({name:e.target.value})}/></label>
@@ -164,12 +205,16 @@ export function Settings({data,update,health,toast,connected,section='all'}){
       if(remove===data.age){update({age:'none',photos:data.photos.filter(x=>x.id!==data.age)});setRemove(null)}
       else setRemove(data.age)
     }}>{remove===data.age?'确定移除此形象':'移除当前照片'}</button>}
+    {currentPhoto?.static&&<button className="us-outline" disabled={busy} onClick={convert}>用这张照片生成动态形象</button>}
+    {currentPhoto?.points&&<small>已定位 478 个面部点 · {currentPhoto.track?.length?'已采样 '+currentPhoto.track.length+' 帧点头和转头动作':'默认微动作'}</small>}
+    <label className="us-learn"><input type="checkbox" disabled={busy} checked={animate} onChange={e=>setAnimate(e.target.checked)}/>在浏览器生成动态形象，保留原背景</label>
+    <small>首次生成下载约 14 MB。请选择获授权的单人正面照。照片和面部点仅在本机处理，手动同步时随档案加密保存。</small>
     <div className="us-row us-load">
       <input placeholder="形象名称，如 50 岁" value={title} onChange={e=>setTitle(e.target.value)} maxLength={15}/>
       <label className="us-file"><Plus size={16}/>{busy?'处理中…':'添加照片'}<input type="file" disabled={busy} accept="image/png,image/jpeg,image/webp" onChange={e=>{upload(e.target.files[0]);e.target.value=''}}/></label>
     </div>
-    <FramePicker disabled={busy} onPick={upload} toast={toast}/>
-    <small>{health.portrait?'使用获授权的单人正面照。抠图效果不理想时，可以保留原照背景，继续使用面部动作。':'可先保存原照。开启本机人像服务后重新添加，可生成动态形象。'}</small>
+    <FramePicker animate={animate} disabled={busy} onPick={upload} toast={toast}/>
+    {busy&&<small role="status">正在处理，请保持当前页面打开…</small>}
     </>}
     {(all||section==='voice')&&<>
     <VoiceLibrary data={data} update={update} toast={toast} connected={connected}/>
@@ -205,9 +250,9 @@ function Transcript({messages,name,remember,memories}){
   const [editing,setEditing]=useState(-1),[habit,setHabit]=useState('')
   useEffect(()=>{last.current?.scrollIntoView({block:'nearest'})},[messages.length])
   return <><p className="us-hint">挂断后清空对话。手动保存的说法会留在这个分身的记忆库，可以随时改掉或删除。</p>
-    {messages.map((msg,i)=><article className="us-memo" key={i}><small>{msg.role==='assistant'?name+' · AI':'我'}{msg.interrupted?' · 已打断':''}{msg.sources?.length?' · 参考了已确认记忆':''}</small><p>{msg.text}</p>
+    {messages.map((msg,i)=><article className="us-memo" key={i}><small>{msg.role==='assistant'?name+' · AI':'我'}{msg.interrupted?' · 已打断':''}{msg.method?' · '+msg.method:msg.sources?.length?' · 参考了已确认记忆':''}</small><p>{msg.text}</p>
       {msg.sources?.map(id=>{const m=memories.find(item=>item.id===id&&item.confirmed)
-        return m?<details key={id}><summary>记忆依据 · {m.origin}</summary><p>{m.text}</p></details>:null})}
+        return m?<details key={id}><summary>记忆依据 · {m.origin}</summary>{m.eventDate&&<small>{m.eventDate}</small>}{m.narrator&&<small>　讲述者 {m.narrator}</small>}<p>{m.text}</p></details>:null})}
       {msg.role==='assistant'&&(editing===i?<form onSubmit={e=>{
         e.preventDefault()
         if(!habit.trim())return
@@ -221,7 +266,7 @@ function Transcript({messages,name,remember,memories}){
     </article>)}<div ref={last}/></>
 }
 
-export default function Reunion({data,setData,health,back,home}){
+export default function Reunion({data,setData,health,back,home,device,account}){
   const [panel,setPanel]=useState(''),[note,setNote]=useState(''),[input,setInput]=useState('')
   const [cc,setCC]=useState(true),[full,setFull]=useState(false),[flat,setFlat]=useState(false)
   const hide=useRef(),inputRef=useRef(),modal=useRef()
@@ -234,8 +279,21 @@ export default function Reunion({data,setData,health,back,home}){
   function suggest(idea){
     setData(prev=>prev.memories.some(m=>sameMemory(m,idea))?prev:{...prev,memories:[{...idea,id:newId(),origin:'通话中提及',confirmed:false,createdAt:Date.now()},...prev.memories]})
   }
-  const session=useCall({profile,memories,suggest,health,toast})
+  const [narration,setNarration]=useState(false)
+  const [assist,setAssist]=useState(false),[speech,setSpeech]=useState(false)
+  const remote=account?.access_token?inferenceApi(account):null
+  const session=useCall({profile,memories,suggest,health,toast,device,voices:data.voices,
+    assist:assist&&remote,transcribeCloud:speech&&remote,narration})
   const {connected,phase,seconds}=session
+  const previous=useRef(memories)
+  useEffect(()=>{
+    const invalid=previous.current.some(m=>m.confirmed&&!memories.includes(m))
+    previous.current=memories
+    if(invalid){
+      device?.forget()
+      if(connected){session.end();toast('已结束通话，避免沿用修改前的内容。请重新开始。')}
+    }
+  },[memories])
   const pending=memories.filter(m=>!m.confirmed).length
   const names={memory:'记忆库',settings:'分身设置',scene:'见面环境',history:'本次对话',about:'本机服务'}
   const toggle=id=>setPanel(p=>p===id?'':id)
@@ -250,9 +308,20 @@ export default function Reunion({data,setData,health,back,home}){
   },[panel])
   useEffect(()=>{if(session.keyboard)inputRef.current?.focus()},[session.keyboard])
   const working=health.llm&&health.tts&&health.asr
+  const routeName=speech&&assist?'云端听写和接话':speech?'云端听写':assist?'云端接话':''
   const stageName=scenes.find(([key])=>key===scene)[1]
   const submit=e=>{e.preventDefault();if(input.trim()){session.send(input);setInput('')}}
   const finish=()=>{session.end();setInput('');setFull(false);toast(pending?'已挂断，有 '+pending+' 条记忆待确认':'本次通话已结束')}
+  const options=<div className="cut-box">
+    <strong>对话方式</strong>
+    {!health.tts&&deviceVoice()&&<label className="us-learn"><input type="checkbox" checked={narration} disabled={connected} onChange={e=>setNarration(e.target.checked)}/>设备朗读 · 系统音色，非本人原声</label>}
+    {remote?<><small>自选 Cloudflare Workers AI。仅本次进入见面有效。开启后相关内容由云端处理，退出见面后关闭。切换前请先挂断。</small>
+      <label className="us-learn"><input type="checkbox" checked={assist} disabled={connected} onChange={e=>setAssist(e.target.checked)}/>云端接话 · Gemma</label>
+      <small>仅发送闲聊时这一句、至多一句近期输入和表达偏好。不发送档案原文、照片或姓名字段。个人往事和已学应答仍在本机处理。</small>
+      <label className="us-learn"><input type="checkbox" checked={speech} disabled={connected} onChange={e=>setSpeech(e.target.checked)}/>云端听写 · Whisper</label>
+      <small>开启麦克风后按停顿发送每段语音，最长 30 秒。请确认在场人员知情。每日试用上限为每账号 45 次接话、30 段听写，受全站额度限制。</small>
+    </>:<small>当前只在本机处理。登录后可选择云端接话和麦克风听写。</small>}
+  </div>
   const alert=note&&<div className="us-alert" role="status">{note}</div>
   return <div className={'us-app'+(full?' immersive':'')}>
     <header className="us-header">
@@ -262,7 +331,7 @@ export default function Reunion({data,setData,health,back,home}){
         <button onClick={()=>toggle('memory')}><BookOpen/> 记忆库{pending>0&&<b>{pending}</b>}</button>
         <button onClick={()=>toggle('settings')}><Settings2/> 分身设置</button>
       </nav>
-      <div className="us-meta"><button onClick={()=>toggle('about')}><i className={working?'online':''}/>{working?'本机运行':'服务状态'}<ChevronDown size={14}/></button></div>
+      <div className="us-meta"><button onClick={()=>toggle('about')}><i className={working?'online':''}/>{routeName||(working?'本机运行':'服务状态')}<ChevronDown size={14}/></button></div>
     </header>
     <section className="us-stage">
       <img className="us-back" key={scene} alt="" src={import.meta.env.BASE_URL+'reunion/'+scene+'.png'}/>
@@ -274,7 +343,7 @@ export default function Reunion({data,setData,health,back,home}){
       <div className="us-shadow"/>
       <div className="us-top">
         <div><div className="us-identity"><h1>{name}</h1><span>AI {personaTypes[data.type].tag}</span></div>
-          <div className="us-status">{connected?<><AudioLines size={16}/>{labels[phase]==='正在倾听'&&!session.mic?'文字交流':labels[phase]} · {pad(Math.floor(seconds/60))}:{pad(seconds%60)}</>:<>{picked?picked.name+' · '+origin:'语音模式'}{health.tts||deviceVoice()?' · 合成音色':''}</>}{flat||picked?.static?' · 静态预览':''}</div>
+          <div className="us-status">{connected?<><AudioLines size={16}/>{labels[phase]==='正在倾听'&&!session.mic?'文字交流':labels[phase]} · {pad(Math.floor(seconds/60))}:{pad(seconds%60)}</>:<>{picked?picked.name+' · '+origin:'语音模式'}{health.tts||narration?' · 合成音色':''}</>}{flat||picked?.static?' · 静态预览':''}</div>
         </div>
         <div className="us-topbtn">
           <button className="us-glass us-scene" onClick={()=>toggle('scene')}><ImageIcon/>{stageName}<ChevronDown size={14}/></button>
@@ -282,11 +351,12 @@ export default function Reunion({data,setData,health,back,home}){
         </div>
       </div>
       <div className="us-controls">
+        {connected&&routeName&&<small className="us-cloud-mode">{routeName}</small>}
         {connected&&cc&&session.caption&&<div className="us-caption" aria-live="polite">{phase==='thinking'?'我 · ':''}{session.caption}</div>}
         {session.keyboard&&<form className="us-chat" onSubmit={submit}><input ref={inputRef} maxLength={400} placeholder={'跟'+name+'说句话…'} value={input} onChange={e=>setInput(e.target.value)} aria-label="文字消息"/><button aria-label="发送" disabled={!input.trim()}><ArrowUp size={21}/></button></form>}
         <div className="us-dock">
           {!connected?<><Button className="us-glass" label="选择形象" onClick={()=>toggle('settings')}><Settings2/></Button>
-            <button className="us-start" onClick={()=>session.begin(Boolean(health.asr))}><Video size={23} fill="currentColor"/>{health.asr?'开始通话':'开始交流'}</button>
+            <button className="us-start" onClick={()=>session.begin(Boolean(health.asr||speech))}><Video size={23} fill="currentColor"/>{health.asr||speech?'开始通话':'开始交流'}</button>
             <Button className="us-glass" label="文字交流" onClick={()=>session.begin(false)}><Keyboard/></Button></>:<>
             <Button label={session.mic?'关闭麦克风':'开启麦克风'} className="us-glass" active={!session.mic} onClick={session.toggleMic}>{session.mic?<Mic/>:<MicOff/>}</Button>
             <Button label={session.muted?'恢复声音':'静音'} className="us-glass" active={session.muted} onClick={session.toggleMute}>{session.muted?<VolumeX/>:<Volume2/>}</Button>
@@ -299,7 +369,7 @@ export default function Reunion({data,setData,health,back,home}){
           <button onClick={()=>setCC(!cc)}><Captions size={16}/>{cc?'关闭字幕':'显示字幕'}</button>
           {['thinking','speaking','loading'].includes(phase)&&<button onClick={session.stop}><Pause size={14}/>打断</button>}
           <button onClick={()=>toggle('memory')}><NotebookPen size={14}/>记忆{pending?' · '+pending:''}</button>
-        </div>:<div className="us-inline"><ShieldCheck size={14}/>{health.tts?'本机处理 · 手动同步':deviceVoice()?'设备本地朗读 · 文字输入':'基础文字交流 · 未连接语音服务'}</div>}
+        </div>:<div className="us-inline"><ShieldCheck size={14}/>{routeName||(health.tts?'本机处理 · 手动同步':narration?'设备本地朗读 · 文字输入':'文字交流 · 可在分身设置中选择云端服务')}</div>}
       </div>
       {!panel&&alert}
     </section>
@@ -309,15 +379,16 @@ export default function Reunion({data,setData,health,back,home}){
       <div className="us-inner">
         <div className="us-heading"><h2>{names[panel]}</h2><Button label="关闭" onClick={()=>setPanel('')}><X/></Button></div>
         {panel==='memory'&&<MemoryPanel personType={data.type} connected={connected} health={health} list={memories} change={list=>update({memories:list})} toast={toast}/>}
-        {panel==='settings'&&<Settings data={data} connected={connected} health={health} toast={toast} update={update}/>}
+        {panel==='settings'&&<>{options}<Settings data={data} connected={connected} health={health} toast={toast} update={update}/></>}
         {panel==='scene'&&<><p className="us-hint">换个地方坐坐。形象与记忆都会保留。</p>{scenes.map(([k,t])=><button key={k} className="us-location" aria-pressed={k===scene} onClick={()=>{update({scene:k});setPanel('')}}><img src={import.meta.env.BASE_URL+'reunion/'+k+'.png'} alt=""/><span>{t}{k===scene&&<Check size={18}/>}</span></button>)}</>}
         {panel==='history'&&<Transcript memories={memories} messages={session.messages} name={name} remember={replacement=>{
-          update({memories:personalize(memories,{...replacement,id:newId()})})
+          update({memories:revise(memories,{...replacement,id:newId()})})
           toast('已记入说话习惯，可在记忆库修改')
         }}/>}
-        {panel==='about'&&<><p className="us-hint">这是本机试用版。面部以照片构建三维网格，口型跟随播放声音。示范人物为虚构形象，合成音色并非本人原声。</p>
+        {panel==='about'&&<>{options}<p className="us-hint">面部以照片构建三维网格，口型跟随播放声音。示范人物为虚构形象，合成音色并非本人原声。</p>
+          <div className="us-row us-rowline">本机语义学习<small>{profile.learnOnDevice?'已开启':'可在整理资料的试聊中开启'}</small></div>
           {[['llm','中文对话 · Qwen3'],['asr','语音识别 · SenseVoice'],['tts','语音合成 · VITS'],['portrait','照片定位 · MediaPipe']].map(([k,v])=><div className="us-row us-rowline" key={k}>{v}<small>{health[k]?'已连接':'未连接'}</small></div>)}
-          <p className="us-hint">没有连接本机服务时，可使用文字和已保存的记忆进行基础交流。通话不会自动上传到云端。</p></>}
+          <p className="us-hint">没有连接本机服务时，可使用文字和已保存的记忆进行基础交流。未开启可选云服务时，通话仅在本机处理。</p></>}
         {panel&&alert}
       </div>
     </dialog>

@@ -47,7 +47,8 @@ export function fromLegacy(profile,fragments){
   data.memories=fragments.filter(f=>typeof f.content_text==='string'&&f.content_text.trim()).flatMap(f=>{
     const parts=f.content_text.match(/[\s\S]{1,3000}/gu)
     return parts.map((text,i)=>({id:'import-'+f.id+'-'+i,kind:'story',text,confirmed:false,
-      createdAt:Date.parse(f.created_at)||Date.now(),origin:'旧档案原文'}))
+      createdAt:Date.parse(f.created_at)||Date.now(),origin:'旧档案原文',source:{fragment:f.id,kind:f.source_kind||'unknown'},
+      eventDate:typeof f.memory_date==='string'?f.memory_date.slice(0,10):''}))
   })
   return data
 }

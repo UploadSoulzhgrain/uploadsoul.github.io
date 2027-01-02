@@ -104,7 +104,7 @@ function createRig(canvas,photo,points,params){
     jaw+=(Math.min(1,Math.max(0,speaking?level:0))-jaw)*.55
     smile+=((emotion==='happy'?1:emotion==='thoughtful'?-.25:0)-smile)*.12
     // Blend measured rotations, with a smooth reversal at either end of the sample.
-    const len=track?.length||0
+    const len=track?.some(row=>row.some(a=>Math.abs(a)>.008))?track.length:0
     const cursor=len>1?(len-1)*(1-Math.cos(Math.PI*phase/(len-1)))/2:0
     const k=Math.floor(cursor)
     const angle=(axis,limit,defaultValue)=>{
@@ -172,7 +172,7 @@ export default function Portrait({image, ...props}){
     photo.src=src
     return ()=>{photo.onload=null;stop?.()}
   },[src,image])
-  return <div className={'us-portrait'+(framed?' us-uncut':'')}>
+  return <div className={'us-portrait'+(framed||image?.keepFrame?' us-uncut':'')}>
     {!ready&&<img src={src} alt="" />}
     <canvas aria-label="AI 分身" ref={canvas} style={{display:ready?'block':'none'}}/>
   </div>
