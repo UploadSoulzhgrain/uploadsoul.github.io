@@ -117,6 +117,12 @@ function host(){
     await answer('歇口气，别硬撑')
     await click('生成分身并见面')
     await p.locator('.us-portrait canvas').waitFor({state:'visible'})
+    const settled=async selector=>p.locator(selector).evaluate(async el=>{
+      await Promise.allSettled(el.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished))
+      const r=el.getBoundingClientRect()
+      return r.left>=-1&&r.right<=innerWidth+1
+    })
+    assert(await settled('.us-portrait'))
     await save('meeting')
     await click('开始交流')
     await p.locator('.us-caption').filter({hasText:'原声 · 虚构声音样本'}).waitFor()
@@ -128,6 +134,7 @@ function host(){
     await p.locator('.us-caption').filter({hasText:'1992'}).waitFor()
     await click('本次对话')
     await p.getByText(/相似情境/).first().waitFor()
+    assert(await settled('dialog.us-panel[open]'))
     await save('learn-talk')
     assert.deepEqual(errors,[])
     assert.deepEqual(posts,[])
