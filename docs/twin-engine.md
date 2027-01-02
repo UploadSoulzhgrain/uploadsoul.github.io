@@ -1,5 +1,40 @@
 # UploadSoul 数字分身基座
 
+也可以运行 `python tools/reunion-voice/collect_voice.py $username/uploadsoul-voice-benchmark/1 ../tmp/public.wav ../tmp/review --minutes 45`。将最后的 1 换成实际提交的版本。该工具每分钟查询一次，最多等待指定分钟数，默认只查一次。仅下载三个 JSON 文件，按音频摘要和版本保存状态。重新执行可恢复，不创建任务，不向外发送音频。
+
+### 离线转写与免费显卡
+
+网页、通话、档案和学习流程都不调用 Kaggle 或 ZeroGPU。以下工具在单独的 Python 环境按片段运行，绝不把转写直接写进分身。离线报告是明文，保存在网站仓库外的个人目录。按家庭和人物分开目录，本地妥善保管原音和报告。可用 voice-cuts.py 产生的单人 dry.wav，人工核对说话人、原话和否定词后，再把经过确认的部分收录到工作室。
+
+1. 先运行本机 SenseVoice，完成就保存草稿。支持 8、16 或 24 kHz 单声道 PCM16，时长在 0.25 至 30 秒之间。默认完全本地。使用 Python 3.13，安装 numpy、sherpa-onnx，云端测试另装 gradio_client。本机模型目录由 REUNION_VOICE 指定，沿用 server.py 的模型文件。
+2. 可指定已经下载的 Kaggle 报告。按音频字节摘要、模型和两张 T4 的独立矩阵乘法结果核对。缺少、过期、错配和单卡报告均无法冒充双卡结果。Kaggle 页面须先完成 Phone verification，勾选 T4 x2 和显示剩余时长都无法保证实际获得 GPU。一次只提交一个私有任务，设置 540 秒运行上限，排队时间另计。
+3. 只有明确允许发送的公开测试片段才可使用 [HF Whisper](https://huggingface.co/spaces/hf-audio/whisper-large-v3)。已有匹配的 Kaggle 转写就跳过备用请求。失败、超时、额度不足时保留本机结果。没有任何草稿时标为 pending，保留原音再执行即可。后到的 Kaggle 草稿可追加，不能替代现有来源。相同目录、同一片段仅由一个进程处理。
+4. [ZeroGPU 规则](https://huggingface.co/docs/hub/spaces-zerogpu) 目前按首次使用后的 24 小时计。按每次预留 60 秒估算，工具在同一本机模型目录内以 SQLite 记录滚动 24 小时内的尝试。访客最多 2 次，显式使用免费个人账号时合计最多 5 次，间隔至少 60 秒，同一片段一天至多提交一次。这个本地上限无法反映其他客户端实际消耗。服务端限流或失败后，不切号、不自动转付费。没有任务就不发请求。未安装定时上传服务。
+5. 默认不带 HF 凭据。需要个人额度时，在同一虚拟环境将 HF_HOME 指向该环境下的 hf-home，用 hf auth login 登录，然后显式传 --free-account。只接受能核实为免费个人、无组织归属的账号。验证失败则保留本机结果。登录网页与 CLI 相互独立。
+
+在仓库根目录使用已配置的 Python 环境。第一组只做本机处理和测试。
+
+~~~powershell
+python tools/reunion-voice/review_voice.py ../private/001-dry.wav ../private/review
+python tools/reunion-voice/test_review_voice.py
+~~~
+
+下面是可选的**公开合成基准**。每次合成的波形可能有变化，请先试听并核对目标文件。两个 --public-audio-sha256 分别授权把指定的公开片段放入 Kaggle 作业、在缺少结果时发给公开 Space。不要用于私人录音。生成笔记本只在本地写文件。推送会在指定账号下新建或更新 uploadsoul-voice-benchmark，使用互联网下载固定版本的公开 Whisper small 权重。不要把密钥、其他文件或家庭资料加入该目录。
+
+~~~powershell
+python tools/reunion-voice/voice_fixture.py ../tmp/public.wav
+$username = '替换为自己的Kaggle用户名'
+$hash = (Get-FileHash ../tmp/public.wav -Algorithm SHA256).Hash
+python tools/reunion-voice/kaggle_voice.py ../tmp/public.wav $username ../tmp/t4-job --public-audio-sha256 $hash
+kaggle kernels push -p ../tmp/t4-job --accelerator NvidiaTeslaT4 -t 540
+kaggle kernels status $username/uploadsoul-voice-benchmark
+# 成功后下载。排队时可先跳过这一行，直接生成本机和备用草稿
+kaggle kernels output $username/uploadsoul-voice-benchmark -p ../tmp/t4-out
+python tools/reunion-voice/review_voice.py ../tmp/public.wav ../tmp/review --kaggle-report ../tmp/t4-out/asr.json --public-audio-sha256 $hash
+~~~
+
+同一段已有草稿时，重新执行最后一条命令会复用各来源的已有结果。报告里的 disagreement 只表示不同转写有文字差异。一致的文字也可能有错。公开 Space 没有提供底层卡号或显存证明，不能据此确认具体 GPU 型号。语音转写、频谱降噪和音色克隆属于不同任务。
+
 [官网](https://www.uploadsoul.com/) · [试聊与纠正](https://www.uploadsoul.com/studio/?learn=1) · [工作室](https://www.uploadsoul.com/studio/)
 
 首轮交付面向普通电脑和手机浏览器。核心的学习与形象计算可在 CPU 上运行。试聊使用两份虚构资料，刷新重置。创建个人档案之后，工作副本保存在浏览器。
